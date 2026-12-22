@@ -1,0 +1,9 @@
+PROLIFIC + PAYPAL — INSTALAÇÃO RÁPIDA
+
+Linux (Bazzite etc.): dois cliques em INSTALAR.desktop (ou: bash instalar.sh). Depois procure "Prolific + PayPal" no menu.
+Windows: instale o Python (marcando "Add python.exe to PATH") e dê dois cliques em "Iniciar - Windows.bat".
+macOS: dois cliques em "Iniciar - macOS.command".
+
+Instruções completas, uso, atualização e backup: README.md
+Seu banco: dados.sqlite3 (Linux instalado: ~/.local/share/prolific-painel/). Backups automáticos em backups/. Não compartilhe o banco.
+Para atualizar basta rodar o instalador de novo: o código é substituído e o banco preservado.

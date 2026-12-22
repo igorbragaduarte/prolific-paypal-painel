@@ -1,0 +1,10 @@
+# dados pessoais e caches — nunca versionar
+dados.sqlite3
+*.sqlite3
+backups/
+prolific.csv
+paypal.csv
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

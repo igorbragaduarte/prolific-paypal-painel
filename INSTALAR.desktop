@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Instalar Prolific + PayPal
+Comment=Instalar no menu de aplicativos sem usar o terminal
+Exec=sh -c "exec bash \"$(dirname \"$1\")/instalar.sh\"" _ %k
+Icon=applications-office
+Terminal=false
+Categories=Office;
