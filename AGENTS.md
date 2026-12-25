@@ -35,6 +35,7 @@ Interface em português do Brasil. Nada sai da máquina: servidor só em 127.0.0
 - Tabelas: `studies` (chave sha256 de título|início|pesquisador; se início vazio inclui código|conclusão|valor),
   `paypal`, `fx` (GBP→USD por dia), `fiscal_usd` (dólar compra por mês), `imports` (log), `goals` (name,value).
 - Metas (`goals`): `daily_tasks, daily_usd, weekly_tasks, weekly_usd, monthly_tasks, monthly_usd, work_days`
+  "Dia ativo" = ≥ metade da meta diária (`activeMin()` em app.js); abaixo disso é folga parcial.
   (`work_days` = dias de trabalho por semana, quaisquer dias; usuário tira folgas, por isso a sequência que vale é
   a semanal/mensal, não a diária — não reintroduzir streak diária como destaque).
   "Tarefas concluídas" = APPROVED + AWAITING REVIEW. Valores só contam APPROVED (reward+bonus) + bônus de triagem.
@@ -68,8 +69,10 @@ O trabalho em disco NÃO se perde — só o que vinha depois. Antes de refazer q
    reiniciado (se `app.py` mudou) → `CHANGELOG.md` tem entrada do dia? → `diff -q` contra `~/prolific-paypal-painel/`
    → `git log -1` lá mostra o commit publicado?
 4. Terminar os passos pendentes e registrar no `CHANGELOG.md` que a sessão foi retomada.
-Para reduzir o risco de travar: saídas curtas (`| head`, `cut -c1-200`, nunca `cat` de `app.js`/`index.html`
-inteiros — são linhas de milhares de caracteres), um arquivo por vez, e validar sintaxe antes de testar no navegador.
+Para reduzir o risco de travar: saídas curtas (`| head`, `cut -c1-200`, nunca `cat` de arquivos inteiros), um arquivo
+por vez, e validar sintaxe antes de testar no navegador. `app.js` e `style.css` estão formatados com Prettier
+(`npx prettier@3 --print-width 110 --single-quote --no-bracket-spacing`); mantenha esse estilo (linhas curtas).
+`index.html` ainda tem linhas de milhares de caracteres: edite com Python (`str.replace` + `assert count==1`).
 
 ## Preferências do usuário
 - Respostas e textos da interface em pt-BR, linguagem simples.

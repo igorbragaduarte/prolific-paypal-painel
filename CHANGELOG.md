@@ -50,6 +50,23 @@
 - `app.py` executado direto agora escuta só em 127.0.0.1 (antes 0.0.0.0).
 - `LEIA-ME.txt` reduzido a instruções rápidas apontando para o README.
 
+## 2026-12-25 (tarde da noite) — revisão de UI/organização
+- Backup: `~/.local/share/prolific-painel.backup-20261225-2040`.
+- Hoje: bloco único de metas. Os painéis grandes "Hoje/Esta semana/Este mês" (`#periodPanels`) foram removidos; seus
+  detalhes (aprovadas, em análise, triagens, devolvidos, horas, USD/h) e a projeção "fecha a semana/mês com ~X" agora
+  ficam dentro dos cartões do banner (`block()` ganhou `sub` e `extra`).
+- "Dia ativo" passou a exigir ≥ metade da meta diária (`activeMin()`, ex.: ≥6 com meta 12); dias de 1–3 tarefas são
+  folga parcial e não puxam a média/mediana nem consomem dias úteis. `activeStats()` centraliza média 30 d (usada pelo
+  banner e pela linha de estatísticas). Com isso a mediana real ficou 13 e o mês projeta 7 dias úteis restantes.
+- Sequências: cartões de semana/mês mostram "(incl. esta)" quando a atual já bateu, ou "· este: 81%" quando ainda não.
+- Linha de estatísticas em grade `auto-fit` (sem cartão órfão). Rótulos dos gráficos: `periodLabel()` → "dez/26", "S51".
+- Badge do menu Painel conta só itens acionáveis (pendentes >22 d e câmbio hipotético); lotes sem combinação e
+  triagens viraram informativos. Texto da aba Atenção explica.
+- IR: painel novo "Rendimento estimado por mês" (`#taxMonthRows`): créditos, USD, GBP, R$ estimado e pendências por mês.
+- `app.js` e `style.css` reformatados com Prettier (`--print-width 110 --single-quote --no-bracket-spacing`), sem
+  mudança de lógica: 124 → ~1.580 linhas e 45 → ~810 linhas. Agora `grep`/`diff` devolvem trechos curtos.
+  Erro de cálculo diário agora aparece em `#streakRow`.
+
 ## 2026-12-25 (noite) — dias de trabalho, sequência semanal/mensal, "Subir a meta?"
 - Backup: `~/.local/share/prolific-painel.backup-20261225-2001`.
 - `app.py`: meta nova `work_days` (1–7, dias de trabalho por semana, quaisquer dias) em `GOAL_NAMES`/validação.
