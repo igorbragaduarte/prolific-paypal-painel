@@ -14,7 +14,9 @@ def conn():
  CREATE TABLE IF NOT EXISTS fiscal_usd (month TEXT PRIMARY KEY,rate REAL,source TEXT);
  CREATE TABLE IF NOT EXISTS goals (name TEXT PRIMARY KEY,value REAL);
  CREATE TABLE IF NOT EXISTS imports (id INTEGER PRIMARY KEY AUTOINCREMENT, imported_at TEXT, source TEXT, filename TEXT, rows INTEGER, added INTEGER, updated INTEGER, skipped INTEGER, note TEXT);''')
+ if 'sha256' not in [r[1] for r in c.execute('PRAGMA table_info(imports)')]:c.execute('ALTER TABLE imports ADD COLUMN sha256 TEXT')
  return c
+def text_hash(text):return hashlib.sha256(text.replace('\r\n','\n').strip().encode('utf-8')).hexdigest()
 def amt(v):return float((v or '0').replace(',',''))
 def st_key(title,start,researcher,extra=()):return hashlib.sha256('|'.join([title.strip(),start[:19],researcher.strip()]+([str(e).strip() for e in extra] if not start.strip() else [])).encode()).hexdigest()
 def pp_key(x):return hashlib.sha256('|'.join(x.get(k,'') for k in ['Date','Time','Type','Status','Currency','Amount','Transaction ID']).encode()).hexdigest()
@@ -69,9 +71,10 @@ def latest_downloads(c):
   except Exception:continue
   kind='prolific' if PROLIFIC_HEAD<=head else 'paypal' if PAYPAL_HEAD<=head else None
   if kind and not found[kind]:
-   rows=max(0,sum(1 for _ in open(p,encoding='utf-8-sig',errors='replace'))-1);mtime=datetime.datetime.fromtimestamp(p.stat().st_mtime)
-   imported=bool(c.execute('SELECT 1 FROM imports WHERE filename=? AND source=? AND imported_at>=?',(p.name,kind,mtime.isoformat(timespec='seconds'))).fetchone())
-   found[kind]={'name':p.name,'path':str(p),'modified':mtime.strftime('%d/%m/%Y %H:%M'),'rows':rows,'imported':imported}
+   content=p.read_text(encoding='utf-8-sig',errors='replace');rows=max(0,len(content.splitlines())-1);mtime=datetime.datetime.fromtimestamp(p.stat().st_mtime)
+   prev=c.execute('SELECT imported_at FROM imports WHERE sha256=? AND source=? ORDER BY id DESC LIMIT 1',(text_hash(content),kind)).fetchone()
+   if not prev:prev=c.execute('SELECT imported_at FROM imports WHERE sha256 IS NULL AND filename=? AND source=? AND imported_at>=? ORDER BY id DESC LIMIT 1',(p.name,kind,mtime.isoformat(timespec='seconds'))).fetchone()
+   found[kind]={'name':p.name,'path':str(p),'modified':mtime.strftime('%d/%m/%Y %H:%M'),'rows':rows,'imported':bool(prev),'imported_at':datetime.datetime.fromisoformat(prev[0]).strftime('%d/%m/%Y %H:%M') if prev else None}
   if all(found.values()):break
  return found
 def seed(c):
@@ -126,7 +129,7 @@ def fetch_official_rates(c):
    if c.execute('INSERT OR IGNORE INTO fx VALUES (?,?,?,?)',(day,rate,'Banco Central (PTAX)',note)).rowcount:out['fx'].append({'day':day,'rate':rate,'ref':ref})
   except Exception as e:out['erros'].append(f'{day}: {e}')
  return out
-GOAL_NAMES=('daily_tasks','daily_usd','weekly_tasks','weekly_usd','monthly_tasks','monthly_usd')
+GOAL_NAMES=('daily_tasks','daily_usd','weekly_tasks','weekly_usd','monthly_tasks','monthly_usd','work_days')
 def paypal_forecast(paypal):
  # Taxa efetiva historica PayPal para planejamento de caixa, nao para imposto.
  completed=[x for x in paypal if x['type']=='General Currency Conversion' and x['status']=='Completed']
@@ -262,7 +265,7 @@ class H(BaseHTTPRequestHandler):
       raw=v.get(name)
       if raw in (None,''):c.execute('DELETE FROM goals WHERE name=?',(name,));continue
       val=float(raw)
-      if not 0<=val<100000:raise ValueError('Meta inválida: '+name)
+      if not 0<=val<100000 or (name=='work_days' and not 1<=val<=7):raise ValueError('Meta inválida: '+name)
       c.execute('INSERT INTO goals VALUES (?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value',(name,val))
      result={'salvo':True}
     elif path=='/api/fiscal-rate':
@@ -277,7 +280,7 @@ class H(BaseHTTPRequestHandler):
     else:self.send_error(404);return
     if path.startswith('/api/import/'):
      result['backup']=backup
-     c.execute('INSERT INTO imports (imported_at,source,filename,rows,added,updated,skipped,note) VALUES (?,?,?,?,?,?,?,?)',(datetime.datetime.now().isoformat(timespec='seconds'),path.rsplit('/',1)[-1],filename,result.get('linhas',0),result.get('novos',0),result.get('atualizados',0),result.get('ignorados',0),result.get('aviso','')))
+     c.execute('INSERT INTO imports (imported_at,source,filename,rows,added,updated,skipped,note,sha256) VALUES (?,?,?,?,?,?,?,?,?)',(datetime.datetime.now().isoformat(timespec='seconds'),path.rsplit('/',1)[-1],filename,result.get('linhas',0),result.get('novos',0),result.get('atualizados',0),result.get('ignorados',0),result.get('aviso',''),text_hash(text)))
     c.commit()
    self.respond(result)
   except Exception as e:self.respond({'erro':str(e)},400)

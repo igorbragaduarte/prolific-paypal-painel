@@ -42,3 +42,4 @@ html[data-theme=dark] .card strong,html[data-theme=dark] .goal-banner .gb b,html
 html[data-theme=dark] .section-label{color:#8fa4b3}
 html[data-theme=dark] th,html[data-theme=dark] td{border-bottom-color:#263845}
 html[data-theme=dark] .nav-count{color:#182f42}
+.mini-btn{font-size:12px;padding:4px 10px;margin-left:6px;vertical-align:middle}

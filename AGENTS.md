@@ -1,49 +1,71 @@
-# Prolific + PayPal — contexto para quem for mexer no código (pessoas ou assistentes de IA)
+# Prolific + PayPal — painel local (contexto para agentes)
 
 ## O que é
-Painel pessoal e 100% local para acompanhar ganhos no Prolific e o dinheiro que chega no PayPal: estudos
-aprovados/pendentes/devolvidos/triagens, ganhos em USD e GBP, créditos, conversões e saques em BRL, estimativa de base
-para o Carnê-Leão (PTAX do Banco Central), relatório mensal, estatísticas diárias, metas e melhores horários.
-Interface em pt-BR. Servidor só em 127.0.0.1; a única chamada externa é a consulta de cotações, por clique.
+App pessoal do usuário (igao) para acompanhar ganhos no Prolific (estudos pagos) e o dinheiro que chega no PayPal:
+estudos aprovados/pendentes/devolvidos/triagens, ganhos em USD e GBP, créditos PayPal, conversões e saques em BRL,
+base estimada de IR (câmbio BoE + dólar fiscal da Receita), conciliação de lotes, relatório mensal exportável,
+estatísticas diárias, metas (tarefas e USD por dia/semana/mês) e melhores horários.
+Interface em português do Brasil. Nada sai da máquina: servidor só em 127.0.0.1.
 
-## Arquitetura (Python 3.9+ puro + SQLite + HTML/JS/CSS; sem dependências)
-- `abrir.py`: inicia o servidor na porta 8765 e abre o navegador. Se a porta já estiver em uso, só abre o navegador.
-- `app.py`: servidor HTTP (`http.server`), schema SQLite, importação idempotente dos CSVs do Prolific e do PayPal,
-  `dashboard()` (todos os cálculos enviados ao front), backup automático antes de importar (`backup_db`),
-  busca de cotações no BCB (`fetch_official_rates`), rotas:
-  `GET /`, `/app.js`, `/style.css`, `/icone.svg`, `/api/data`, `/api/report?month=AAAA-MM&format=csv|html`, `/api/downloads`;
-  `POST /api/import/prolific`, `/api/import/paypal`, `/api/import-latest?source=prolific|paypal`, `/api/goals`,
-  `/api/fx`, `/api/fiscal-rate`, `/api/fetch-rates`.
-- `relatorios.py`: relatório mensal HTML (imprimível) e CSV.
-- `index.html`: estrutura; `app.js`: toda a lógica de tela (denso, linhas longas — valide com `node --check app.js`);
-  `style.css`: estilos, inclusive tema escuro via `html[data-theme=dark]`.
-- Front: estado global `state` vem de `/api/data`; `render()` redesenha tudo; abas em `groups` + `activateTab(id)`;
-  a URL guarda a aba em `#id`. Filtros globais: moeda, pesquisador, período. Tabelas ordenáveis por clique no
-  cabeçalho (`sortState`/`applySorts`; use `data-v` numa célula para definir o valor de ordenação); totais em
-  `<tfoot id="...Totals">`.
-- Tabelas SQLite: `studies` (chave sha256 de título|início|pesquisador; se início vazio inclui código|conclusão|valor),
+## Onde fica (USE SEMPRE ESTES CAMINHOS)
+- App instalado e EM USO: `/var/home/igao/.local/share/prolific-painel/` (é esta pasta).
+- No Bazzite `/home` é um link para `/var/home`. Caminhos com `/home/igao/...` caem FORA do espaço de trabalho do
+  agente e pedem aprovação/falham. Prefira `/var/home/igao/...` ou `~/...`.
+- Lançador do menu: `~/.local/bin/prolific-painel` -> `python3 abrir.py` (abre http://127.0.0.1:8765).
+- Banco do usuário: `dados.sqlite3` nesta pasta. NUNCA apagar nem recriar. Faça backup antes de mexer:
+  `cp -a ~/.local/share/prolific-painel ~/.local/share/prolific-painel.backup-$(date +%Y%m%d-%H%M)`.
+- Backups de versão: `~/.local/share/prolific-painel.backup-*`. Backups automáticos do banco (antes de cada import): `backups/`.
+- Instalador: `~/prolific-paypal-painel/ (repositório git)` (sincronizado em 22/12/2026; ao alterar o app, copie os
+  arquivos para lá também — `instalar.sh` lista quais). Rodar `INSTALAR.desktop` atualiza o código e preserva o banco.
+- CSV mais recente do Prolific costuma estar em `~/Downloads/my_prolific_submission_history.csv`.
+
+## Arquitetura (Python 3 puro + SQLite + 1 HTML; sem dependências externas)
+- `app.py`: servidor HTTP (`http.server`), schema SQLite, importação de CSV (Prolific e PayPal, idempotente),
+  cálculo do dashboard (`dashboard()`), rotas:
+  `GET /`, `GET /api/data`, `GET /api/report?month=AAAA-MM&format=csv|html`,
+  `POST /api/import/prolific`, `POST /api/import/paypal`, `POST /api/fx`, `POST /api/fiscal-rate`, `POST /api/goals`,
+  `POST /api/fetch-rates` (PTAX do Banco Central; única chamada externa, só por clique),
+  `GET /api/downloads` + `POST /api/import-latest?source=` (CSV mais recente de ~/Downloads), `GET /app.js|/style.css|/icone.svg`.
+- `relatorios.py`: relatório mensal CSV/HTML (status em pt-BR, totais, seção de conversões em R$, base fiscal).
+- `index.html`: só a estrutura HTML. `style.css` e `app.js` são servidos por `app.py` (`/style.css`, `/app.js`, `/icone.svg`).
+  `app.js` é denso (linhas longas); valide com `node --check app.js`. Estado global `state` vem de
+  `/api/data`; `render()` redesenha tudo; abas em `groups` (painel/estudos/financeiro/relatorios/importar) e
+  `activateTab(id)`; a URL guarda a aba em `#id`. Filtros globais: moeda, pesquisador, período.
+- `abrir.py`: inicia o servidor em 8765 e abre o navegador (sem terminal).
+- Tabelas: `studies` (chave sha256 de título|início|pesquisador; se início vazio inclui código|conclusão|valor),
   `paypal`, `fx` (GBP→USD por dia), `fiscal_usd` (dólar compra por mês), `imports` (log), `goals` (name,value).
-- Metas (`goals`): `daily_tasks, daily_usd, weekly_tasks, weekly_usd, monthly_tasks, monthly_usd`.
+- Metas (`goals`): `daily_tasks, daily_usd, weekly_tasks, weekly_usd, monthly_tasks, monthly_usd, work_days`
+  (`work_days` = dias de trabalho por semana, quaisquer dias; usuário tira folgas, por isso a sequência que vale é
+  a semanal/mensal, não a diária — não reintroduzir streak diária como destaque).
+  "Tarefas concluídas" = APPROVED + AWAITING REVIEW. Valores só contam APPROVED (reward+bonus) + bônus de triagem.
 
 ## Regras de negócio que não podem ser quebradas
 - Reimportar CSV nunca duplica nem apaga; arquivo só com cabeçalho não zera dados.
-- "Tarefas concluídas" = APPROVED + AWAITING REVIEW. Valores só contam APPROVED (reward+bonus) + bônus de triagem.
-- Nunca somar aprovação Prolific + crédito PayPal + conversão + saque como rendas distintas.
+- Nunca somar aprovação Prolific + crédito PayPal + conversão + saque como se fossem rendas distintas.
 - GBP e USD nunca são somados entre si. IR é estimativa, nunca "DARF".
-- Dólar fiscal do mês M = PTAX compra do último dia útil da 1ª quinzena de M-1. Nunca sobrescrever cotação já gravada.
-- Datas dos estudos são strings ISO sem fuso; o front usa a hora local do navegador.
-- Nada de dependências externas nem de dados saindo da máquina.
-
-## Onde ficam os dados
-- Linux instalado pelo `instalar.sh`: `~/.local/share/prolific-painel/` (código + `dados.sqlite3` + `backups/`).
-- Rodando da pasta (Windows/macOS/`iniciar.sh`): na própria pasta.
-- `dados.sqlite3`, `backups/` e CSVs estão no `.gitignore`: nunca versionar.
+- Datas dos estudos são strings ISO sem fuso; o front usa hora local do navegador.
 
 ## Como alterar e testar
-1. Faça backup da pasta do app antes de mudanças grandes.
-2. Valide: `python3 -c "import ast;ast.parse(open('app.py').read())"` e `node --check app.js`.
-3. Sem servidor: copie `dados.sqlite3` para /tmp, `import app; app.DB=Path('/tmp/x.sqlite3')` e chame `app.seed(c)`,
-   `app.dashboard(c)`, `app.import_studies(c,texto)`; para rotas, instancie `app.H` com `rfile/wfile` falsos.
-4. `index.html`, `app.js`, `style.css` são lidos a cada requisição (F5 basta). Mudanças em `app.py`/`relatorios.py`
-   exigem reiniciar o app.
-5. Registre a mudança em `CHANGELOG.md`.
+1. Backup (comando acima). 2. Editar. 3. Validar:
+   - Python: `python3 -c "import ast;ast.parse(open('app.py').read())"`
+   - JS: `node --check app.js`
+   - Lógica sem servidor: copiar `dados.sqlite3` para /tmp, `import app; app.DB=Path('/tmp/x.sqlite3')` e chamar
+     `app.seed(c)`, `app.dashboard(c)`, `app.import_studies(c,texto)`. O sandbox não abre sockets nem acessa localhost.
+4. `index.html`, `app.js` e `style.css` são lidos a cada requisição (F5 basta). Mudanças em `app.py` exigem REINICIAR o servidor:
+   `pkill -f prolific-painel/abrir.py; setsid nohup python3 ~/.local/share/prolific-painel/abrir.py >/dev/null 2>&1 &`
+   (requer rodar fora do sandbox). Verifique com `ss -ltnp | grep 8765`.
+5. Registrar a mudança em `CHANGELOG.md` (data, o que mudou, arquivos).
+
+## Preferências do usuário
+- Respostas e textos da interface em pt-BR, linguagem simples.
+- Gosta de métricas diárias, metas e incentivo ("faltam X para bater a meta").
+- Quer poder voltar atrás: sempre criar backup antes e dizer como restaurar.
+- Tabelas: cabeçalhos são clicáveis para ordenar (`sortState`/`applySorts` em app.js); use `data-v` numa célula para
+  definir o valor de ordenação. Totais ficam em `<tfoot id="...Totals">`.
+- Aba Painel: 'visao' = "Hoje" (banner de metas, aviso de cotações, sequência, painéis hoje/semana/mês, resumo);
+  'diario' = "Metas e histórico" (formulário de metas, heatmap, horários, 14 dias, pendentes >14 dias).
+
+## Publicar no GitHub
+`publicar-painel "mensagem"` (em `~/.local/bin`) copia os arquivos do app instalado para `~/prolific-paypal-painel`,
+remove qualquer dado pessoal, valida sintaxe, faz commit e push. `AGENTS.md`/`CHANGELOG.md` do repositório são versões
+neutras e não são sobrescritos — atualize o CHANGELOG do repo à mão quando a mudança for relevante.
