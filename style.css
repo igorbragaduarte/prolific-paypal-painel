@@ -437,16 +437,16 @@ a {
 .heat {
   display: grid;
   grid-auto-flow: column;
-  grid-template-rows: repeat(7, 14px);
-  grid-auto-columns: 14px;
-  gap: 3px;
+  grid-template-rows: repeat(7, 20px);
+  grid-auto-columns: 20px;
+  gap: 4px;
   overflow: auto;
   padding: 6px 0;
 }
 .heat i {
   display: block;
-  width: 14px;
-  height: 14px;
+  width: 20px;
+  height: 20px;
   border-radius: 3px;
   background: #e6edf2;
 }
@@ -811,4 +811,41 @@ html[data-theme='dark'] .nav-count {
   padding: 4px 10px;
   margin-left: 6px;
   vertical-align: middle;
+}
+
+.hours {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 3px;
+  height: 170px;
+  align-items: end;
+  padding: 8px 0 4px;
+}
+.hour {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+  min-width: 0;
+}
+.hour i {
+  display: block;
+  background: #7cc7cd;
+  border-radius: 3px 3px 0 0;
+  min-height: 2px;
+}
+.hour.best i {
+  background: var(--teal);
+}
+.hour span {
+  font-size: 9px;
+  color: var(--muted);
+  text-align: center;
+  margin-top: 3px;
+}
+html[data-theme='dark'] .hour i {
+  background: #2f6f78;
+}
+html[data-theme='dark'] .hour.best i {
+  background: #5fd0da;
 }

@@ -63,6 +63,8 @@
 - Badge do menu Painel conta só itens acionáveis (pendentes >22 d e câmbio hipotético); lotes sem combinação e
   triagens viraram informativos. Texto da aba Atenção explica.
 - IR: painel novo "Rendimento estimado por mês" (`#taxMonthRows`): créditos, USD, GBP, R$ estimado e pendências por mês.
+- Metas e histórico: "Melhores horários" virou gráfico de 24 colunas compactas (`.hours`, 170 px, 3 melhores horas
+  destacadas, aprovação/USD no hover) em vez de 24 barras com rótulo quebrado; heatmap com células de 20 px.
 - `app.js` e `style.css` reformatados com Prettier (`--print-width 110 --single-quote --no-bracket-spacing`), sem
   mudança de lógica: 124 → ~1.580 linhas e 45 → ~810 linhas. Agora `grep`/`diff` devolvem trechos curtos.
   Erro de cálculo diário agora aparece em `#streakRow`.

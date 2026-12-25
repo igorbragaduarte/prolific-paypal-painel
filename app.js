@@ -1182,16 +1182,23 @@ function renderDaily() {
       }
     }
   }
-  simpleBars(
-    'hourChart',
-    Object.values(hours)
-      .sort((a, b) => a.h - b.h)
-      .map((o) => ({
-        label: String(o.h).padStart(2, '0') + 'h',
-        value: o.done,
-        display: `${o.done} concluídas · ${o.finished ? Math.round((o.approved / o.finished) * 100) : 0}% aprovação · ${usdFmt(o.usd)}`,
-      })),
-  );
+  {
+    let list = [];
+    for (let h = 0; h < 24; h++) list.push(hours[h] || {h, done: 0, finished: 0, approved: 0, usd: 0});
+    let top = Math.max(1, ...list.map((o) => o.done)),
+      best = [...list].sort((a, b) => b.done - a.done).slice(0, 3).filter((o) => o.done);
+    $('hourChart').innerHTML =
+      `<div class="hours">${list
+        .map((o) => {
+          let rate = o.finished ? Math.round((o.approved / o.finished) * 100) : 0,
+            hh = String(o.h).padStart(2, '0');
+          return `<div class="hour${best.includes(o) ? ' best' : ''}" title="${hh}h: ${o.done} concluídas · ${rate}% aprovação · ${usdFmt(o.usd)}"><i style="height:${Math.round((o.done / top) * 100)}%"></i><span>${hh}</span></div>`;
+        })
+        .join('')}</div>` +
+      (best.length
+        ? `<p class="mini">Melhores horas de início: ${best.map((o) => `<b>${String(o.h).padStart(2, '0')}h</b> (${o.done})`).join(', ')}. Passe o mouse para ver aprovação e USD.</p>`
+        : '<div class="empty-state">Sem dados para este gráfico.</div>');
+  }
   let rows = [];
   for (let i = 13; i >= 0; i--) {
     let d = addDays(today, -i),
