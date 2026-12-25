@@ -54,7 +54,22 @@ Interface em português do Brasil. Nada sai da máquina: servidor só em 127.0.0
 4. `index.html`, `app.js` e `style.css` são lidos a cada requisição (F5 basta). Mudanças em `app.py` exigem REINICIAR o servidor:
    `pkill -f prolific-painel/abrir.py; setsid nohup python3 ~/.local/share/prolific-painel/abrir.py >/dev/null 2>&1 &`
    (requer rodar fora do sandbox). Verifique com `ss -ltnp | grep 8765`.
+   ATENÇÃO: rode o `pkill` em um comando SEPARADO do `setsid`. Se ficarem na mesma linha `bash -lc`, o `pkill -f`
+   mata o próprio shell (o padrão aparece na linha de comando) e o servidor não sobe (exit 143).
 5. Registrar a mudança em `CHANGELOG.md` (data, o que mudou, arquivos).
+6. Copiar para `~/prolific-paypal-painel/` e publicar: `publicar-painel "mensagem"`.
+
+### Se a conversa anterior crashou no meio (API 403, travamento, sessão perdida)
+O trabalho em disco NÃO se perde — só o que vinha depois. Antes de refazer qualquer coisa, descubra onde parou:
+1. `ls -d ~/.local/share/prolific-painel.backup-* | tail -3` → o backup mais novo é o "antes" da sessão crashada.
+2. `diff <backup>/app.js app.js` (idem `app.py`, `index.html`, `style.css`) → mostra o que já foi feito. Nunca
+   reaplicar a mesma mudança por cima; completar o que falta.
+3. Checar o que ficou pendente, nesta ordem: sintaxe (`ast.parse` / `node --check`) → teste da lógica → servidor
+   reiniciado (se `app.py` mudou) → `CHANGELOG.md` tem entrada do dia? → `diff -q` contra `~/prolific-paypal-painel/`
+   → `git log -1` lá mostra o commit publicado?
+4. Terminar os passos pendentes e registrar no `CHANGELOG.md` que a sessão foi retomada.
+Para reduzir o risco de travar: saídas curtas (`| head`, `cut -c1-200`, nunca `cat` de `app.js`/`index.html`
+inteiros — são linhas de milhares de caracteres), um arquivo por vez, e validar sintaxe antes de testar no navegador.
 
 ## Preferências do usuário
 - Respostas e textos da interface em pt-BR, linguagem simples.
