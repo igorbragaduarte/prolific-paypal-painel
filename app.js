@@ -1169,8 +1169,10 @@ function renderDaily() {
     );
   }
   $('heatmap').innerHTML = cells.join('');
-  let hours = {};
-  for (let x of ss) {
+  let hours = {},
+    hourFilter = $('hourStudy').value,
+    hourSet = hourFilter ? ss.filter((x) => (x.title || '').startsWith(hourFilter)) : ss;
+  for (let x of hourSet) {
     let h = new Date(x.started).getHours(),
       o = hours[h] || (hours[h] = {h, done: 0, finished: 0, approved: 0, usd: 0});
     if (x.status === 'APPROVED' || x.status === 'AWAITING REVIEW') o.done++;
@@ -1197,7 +1199,8 @@ function renderDaily() {
         .join('')}</div>` +
       (best.length
         ? `<p class="mini">Melhores horas de início: ${best.map((o) => `<b>${String(o.h).padStart(2, '0')}h</b> (${o.done})`).join(', ')}. Passe o mouse para ver aprovação e USD.</p>`
-        : '<div class="empty-state">Sem dados para este gráfico.</div>');
+        : '<div class="empty-state">Sem dados para este gráfico.</div>') +
+      (hourFilter ? `<p class="mini">${hourSet.length} participações consideradas.</p>` : '');
   }
   let rows = [];
   for (let i = 13; i >= 0; i--) {
@@ -1235,6 +1238,7 @@ function renderDaily() {
     : '<div class="empty-state">Nenhum estudo em análise há mais de 14 dias.</div>';
   if (!goalsDirty) for (let [id, name] of goalFields) $(id).value = g[name] ?? '';
 }
+$('hourStudy').onchange = () => renderDaily();
 const goalFields = [
   ['goalWorkDays', 'work_days'],
   ['goalDailyTasks', 'daily_tasks'],
