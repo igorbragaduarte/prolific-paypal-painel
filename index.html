@@ -903,30 +903,6 @@
             recentes).
           </div>
         </details>
-        <div class="panel" id="backupPanel">
-          <h2>Backup dos seus dados</h2>
-          <p class="mini">
-            Tudo o que o painel guarda (estudos, extrato PayPal, cotações, metas e histórico de importações)
-            fica em um único arquivo: <code>dados.sqlite3</code>, na pasta do app
-            (<code>~/.local/share/prolific-painel/</code>). Para levar para outro computador, baixe o backup
-            aqui, instale o painel lá e use "Restaurar backup".
-          </p>
-          <div class="row-wrap">
-            <a class="btn" href="/api/backup" download>Baixar backup (dados.sqlite3)</a>
-            <label class="btn btn-secondary"
-              >Restaurar backup…<input
-                type="file"
-                id="restoreFile"
-                accept=".sqlite3,.db,.sqlite"
-                class="hidden"
-            /></label>
-            <span class="mini full" id="backupMsg"></span>
-          </div>
-          <p class="mini">
-            Restaurar substitui os dados atuais pelos do arquivo (o banco atual é guardado antes em
-            <code>backups/</code>). Reimportar os CSVs depois nunca duplica.
-          </p>
-        </div>
         <div class="panel">
           <h2>Importar da pasta Downloads</h2>
           <p class="mini">
@@ -985,6 +961,30 @@
         <div id="importMessage" class="warning">
           Os dados ficam em <code>dados.sqlite3</code> na pasta deste aplicativo. Um backup automático é salvo
           em <code>backups/</code> antes de cada importação (10 mais recentes).
+        </div>
+        <div class="panel" id="backupPanel">
+          <h2>Backup dos seus dados</h2>
+          <p class="mini">
+            Tudo o que o painel guarda (estudos, extrato PayPal, cotações, metas e histórico de importações)
+            fica em um único arquivo: <code>dados.sqlite3</code>, na pasta do app
+            (<code>~/.local/share/prolific-painel/</code>). Para levar para outro computador, baixe o backup
+            aqui, instale o painel lá e use "Restaurar backup".
+          </p>
+          <div class="row-wrap">
+            <a class="btn" href="/api/backup" download>Baixar backup (dados.sqlite3)</a>
+            <label class="btn btn-secondary"
+              >Restaurar backup…<input
+                type="file"
+                id="restoreFile"
+                accept=".sqlite3,.db,.sqlite"
+                class="hidden"
+            /></label>
+            <span class="mini full" id="backupMsg"></span>
+          </div>
+          <p class="mini">
+            Restaurar substitui os dados atuais pelos do arquivo (o banco atual é guardado antes em
+            <code>backups/</code>). Reimportar os CSVs depois nunca duplica.
+          </p>
         </div>
       </section>
     </main>
