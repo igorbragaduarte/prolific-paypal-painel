@@ -1658,8 +1658,9 @@ async function loadLatest() {
               });
               let x = await r.json();
               if (!r.ok) throw new Error(x.erro || 'HTTP ' + r.status);
-              $('latestMsg').textContent =
-                `${lab[b.dataset.latest]}: ${x.novos} novos${x.atualizados !== undefined ? ', ' + x.atualizados + ' atualizados' : ''}, ${x.ignorados} iguais · arquivo ${x.arquivo} · backup ${x.backup}`;
+              $('latestMsg').textContent = x.ja_importado
+                ? `${lab[b.dataset.latest]}: ${x.aviso}`
+                : `${lab[b.dataset.latest]}: ${x.novos} novos${x.atualizados !== undefined ? ', ' + x.atualizados + ' atualizados' : ''}, ${x.ignorados} iguais · arquivo ${x.arquivo} · backup ${x.backup}`;
               await refresh();
               await loadLatest();
             } catch (e) {

@@ -54,18 +54,24 @@ def import_studies(c,text):
 def import_paypal(c,text):
  r=csv.DictReader(io.StringIO(text));req={'Date','Time','TimeZone','Name','Type','Status','Currency','Amount','Fees','Total','Exchange Rate','Receipt ID','Balance','Transaction ID','Item Title'}
  if not req.issubset(r.fieldnames or []):raise ValueError('CSV PayPal: cabeçalhos inesperados.')
- new=rows=0
+ new=rows=0;tz_seen=set()
  for x in r:
   rows+=1
   key=pp_key(x)
   dt=datetime.datetime.strptime(x['Date']+' '+x['Time'],'%d/%m/%Y %H:%M:%S').isoformat()
+  # O extrato PayPal traz o fuso da conta (coluna TimeZone). BRT já é hora local; UTC/GMT converte; outros ficam como estão, com aviso.
+  tz=(x.get('TimeZone') or '').strip().upper();tz_seen.add(tz)
+  if tz in ('UTC','GMT'):dt=utc_local(dt)
   # Re-exportações podem mudar 59.90 para 59.9 sem mudar a transação.
   # Use identificador, instante, tipo, status, moeda e valor numérico para confirmar.
   existing=c.execute('SELECT 1 FROM paypal WHERE transaction_id=? AND dt=? AND type=? AND status=? AND currency=? AND ABS(total-?)<0.000001 LIMIT 1',(x['Transaction ID'],dt,x['Type'],x['Status'],x['Currency'],amt(x['Total']))).fetchone()
   if existing or c.execute('SELECT 1 FROM paypal WHERE key=?',(key,)).fetchone():continue
   c.execute('INSERT INTO paypal VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(key,dt,x['Type'],x['Status'],x['Currency'],amt(x['Amount']),amt(x['Fees']),amt(x['Total']),amt(x['Exchange Rate']) if x['Exchange Rate'] else None,x['Name'],x['Transaction ID'],x['Receipt ID'],amt(x['Balance']) if x['Balance'] else None,x['Item Title']))
   new+=1
- return {'novos':new,'linhas':rows,'ignorados':rows-new,'aviso':'O arquivo só tinha cabeçalho; transações anteriores foram preservadas.' if new==0 and not c.execute('SELECT 1 FROM paypal LIMIT 1').fetchone() else ('Nenhuma transação nova; dados anteriores preservados.' if new==0 else '')}
+ out={'novos':new,'linhas':rows,'ignorados':rows-new,'aviso':'O arquivo só tinha cabeçalho; transações anteriores foram preservadas.' if new==0 and not c.execute('SELECT 1 FROM paypal LIMIT 1').fetchone() else ('Nenhuma transação nova; dados anteriores preservados.' if new==0 else '')}
+ strange=tz_seen-{'BRT','BRST','UTC','GMT',''}
+ if strange:out['aviso']=(out.get('aviso') or '')+f" Fuso {', '.join(sorted(strange))} no extrato: horários gravados como vieram (o app assume horário de Brasília)."
+ return out
 BACKUPS=ROOT/'backups'
 def backup_db(tag='import'):
  """Copia dados.sqlite3 para backups/ antes de alterações em massa; mantém as 10 mais recentes."""
@@ -250,15 +256,24 @@ class H(BaseHTTPRequestHandler):
    if n>12_000_000:raise ValueError('Arquivo muito grande (limite 12 MB).')
    body=self.rfile.read(n);text=body.decode('utf-8-sig');parsed=urlparse(self.path);path=parsed.path;filename=parse_qs(parsed.query).get('filename',['arquivo.csv'])[0][:180]
    backup=None
-   if path.startswith('/api/import'):backup=backup_db('import')
    with conn() as c:
-    if path=='/api/import-latest':
-     source=parse_qs(parsed.query).get('source',[''])[0];found=latest_downloads(c).get(source)
-     if not found:raise ValueError('Nenhum arquivo CSV desse tipo encontrado em Downloads.')
-     text=Path(found['path']).read_text(encoding='utf-8-sig');filename=found['name']
-     result=(import_studies if source=='prolific' else import_paypal)(c,text);result['arquivo']=filename;path='/api/import/'+source
-    elif path=='/api/import/prolific':result=import_studies(c,text)
-    elif path=='/api/import/paypal':result=import_paypal(c,text)
+    if path.startswith('/api/import'):
+     if path=='/api/import-latest':
+      source=parse_qs(parsed.query).get('source',[''])[0];found=latest_downloads(c).get(source)
+      if not found:raise ValueError('Nenhum arquivo CSV desse tipo encontrado em Downloads.')
+      text=Path(found['path']).read_text(encoding='utf-8-sig');filename=found['name']
+     else:source=path.rsplit('/',1)[-1]
+     if source not in ('prolific','paypal'):raise ValueError('Fonte de importação desconhecida.')
+     path='/api/import/'+source
+     prev=c.execute('SELECT imported_at FROM imports WHERE sha256=? AND source=? ORDER BY id DESC LIMIT 1',(text_hash(text),source)).fetchone()
+     if prev:
+      # Arquivo byte a byte igual a um já importado: não há o que mudar; evita backup e linha de log repetidos (clique duplo).
+      rows=max(0,len(text.splitlines())-1);when=datetime.datetime.fromisoformat(prev[0]).strftime('%d/%m/%Y %H:%M')
+      result={'novos':0,'linhas':rows,'ignorados':rows,'arquivo':filename,'ja_importado':True,'aviso':f'Este arquivo já foi importado em {when}; nada foi alterado.'}
+      if source=='prolific':result['atualizados']=0
+      path=''
+     else:
+      backup=backup_db('import');result=(import_studies if source=='prolific' else import_paypal)(c,text);result['arquivo']=filename
     elif path=='/api/fetch-rates':result=fetch_official_rates(c)
     elif path=='/api/goals':
      v=json.loads(text)
