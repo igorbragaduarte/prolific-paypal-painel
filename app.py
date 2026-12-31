@@ -214,6 +214,8 @@ def dashboard(c):
   try:
    hours=max(0,(datetime.datetime.fromisoformat(x['completed'])-datetime.datetime.fromisoformat(x['started'])).total_seconds()/3600);m['hours']+=hours;wk['hours']+=hours
   except:pass
+ for x in screen_comp:
+  if x['started']:m=monthly(x['started']);wk=weekly(x['started']);m[x['currency'].lower()]+=x['bonus'];wk[x['currency'].lower()]+=x['bonus']
  for x in credits:monthly(x['dt'])['paypal_'+x['currency'].lower()]+=x['total']
  for x in withdrawals:monthly(x['dt'])['brl_withdrawn']-=x['total']
  logs=[dict(x) for x in c.execute('SELECT * FROM imports ORDER BY id DESC LIMIT 50')]

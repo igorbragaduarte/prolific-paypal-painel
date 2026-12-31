@@ -194,10 +194,15 @@ function scopedResearchers(ss) {
   }
   return Object.values(o).sort((a, b) => b.approved - a.approved);
 }
+function paidValue(x) {
+  if (x.status === 'APPROVED') return x.reward + x.bonus;
+  if (x.status === 'SCREENED OUT') return x.bonus;
+  return 0;
+}
 function scopedSeries(ss) {
   let byMonth = {},
     byWeek = {};
-  for (let x of ss.filter((x) => x.status === 'APPROVED' && x.started)) {
+  for (let x of ss.filter((x) => paidValue(x) > 0 && x.started)) {
     let d = new Date(x.started),
       month = x.started.slice(0, 7),
       iso = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -210,8 +215,9 @@ function scopedSeries(ss) {
       [byWeek, wk],
     ]) {
       let g = (obj[key] ??= {month: key, gbp: 0, usd: 0, hours: 0});
-      g[x.currency.toLowerCase()] += x.reward + x.bonus;
-      if (x.completed) g.hours += Math.max(0, (new Date(x.completed) - new Date(x.started)) / 3600000);
+      g[x.currency.toLowerCase()] += paidValue(x);
+      if (x.completed && x.status === 'APPROVED')
+        g.hours += Math.max(0, (new Date(x.completed) - new Date(x.started)) / 3600000);
     }
   }
   return {
@@ -514,8 +520,8 @@ function render() {
       total: arr.length,
       approved: done.length,
       hours: arr.reduce((n, x) => n + duration(x), 0),
-      gbp: done.filter((x) => x.currency === 'GBP').reduce((n, x) => n + x.reward + x.bonus, 0),
-      usd: done.filter((x) => x.currency === 'USD').reduce((n, x) => n + x.reward + x.bonus, 0),
+      gbp: arr.filter((x) => x.currency === 'GBP').reduce((n, x) => n + paidValue(x), 0),
+      usd: arr.filter((x) => x.currency === 'USD').reduce((n, x) => n + paidValue(x), 0),
     };
   }
   let now = new Date(),
@@ -766,10 +772,8 @@ function addStudy(d, x) {
   d.total++;
   let cur = (x.currency || 'USD').toLowerCase();
   if (x.status === 'APPROVED' || x.status === 'AWAITING REVIEW') d.done++;
-  if (x.status === 'APPROVED') {
-    d.approved++;
-    d[cur] += x.reward + x.bonus;
-  }
+  if (x.status === 'APPROVED') d.approved++;
+  d[cur] += paidValue(x);
   if (x.status === 'AWAITING REVIEW') {
     d.pending++;
     d['pending' + cur[0].toUpperCase() + cur.slice(1)] += x.reward + x.bonus;
@@ -1178,17 +1182,18 @@ function renderDaily() {
     if (x.status === 'APPROVED' || x.status === 'AWAITING REVIEW') o.done++;
     if (x.status !== 'AWAITING REVIEW') {
       o.finished++;
-      if (x.status === 'APPROVED') {
-        o.approved++;
-        if (x.currency === 'USD') o.usd += x.reward + x.bonus;
-      }
+      if (x.status === 'APPROVED') o.approved++;
+      if (x.currency === 'USD') o.usd += paidValue(x);
     }
   }
   {
     let list = [];
     for (let h = 0; h < 24; h++) list.push(hours[h] || {h, done: 0, finished: 0, approved: 0, usd: 0});
     let top = Math.max(1, ...list.map((o) => o.done)),
-      best = [...list].sort((a, b) => b.done - a.done).slice(0, 3).filter((o) => o.done);
+      best = [...list]
+        .sort((a, b) => b.done - a.done)
+        .slice(0, 3)
+        .filter((o) => o.done);
     $('hourChart').innerHTML =
       `<div class="hours">${list
         .map((o) => {
