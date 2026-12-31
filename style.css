@@ -1044,3 +1044,15 @@ html[data-theme='dark'] .wh-row i.l4 {
   padding: 6px 0;
   border-bottom: 1px solid var(--line);
 }
+
+.btn-secondary,
+.btn-secondary:hover {
+  background: transparent;
+  color: var(--teal);
+  border: 1px solid var(--teal);
+  cursor: pointer;
+}
+a.btn {
+  text-decoration: none;
+  display: inline-block;
+}

@@ -1533,6 +1533,32 @@ for (let id of [
   'cumCurrency',
 ])
   $(id).addEventListener('input', render);
+$('restoreFile').addEventListener('change', async () => {
+  let f = $('restoreFile').files[0];
+  if (!f) return;
+  let msg = $('backupMsg');
+  if (
+    !confirm(
+      `Restaurar "${f.name}"?\n\nOs dados atuais serão substituídos pelos do arquivo (uma cópia do banco atual fica em backups/).`,
+    )
+  ) {
+    $('restoreFile').value = '';
+    return;
+  }
+  msg.textContent = 'Restaurando...';
+  try {
+    let r = await fetch('/api/restore', {method: 'POST', body: await f.arrayBuffer()}),
+      x = await r.json();
+    if (!r.ok) throw new Error(x.erro || 'HTTP ' + r.status);
+    msg.textContent = `Restaurado: ${x.estudos} estudos e ${x.paypal} transações PayPal. Banco anterior salvo em backups/${x.backup_anterior}.`;
+    await refresh();
+    await loadLatest();
+  } catch (e) {
+    msg.textContent = 'Erro: ' + e.message;
+  } finally {
+    $('restoreFile').value = '';
+  }
+});
 async function upload(id, type) {
   let f = $(id).files[0];
   if (!f) return;

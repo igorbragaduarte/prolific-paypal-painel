@@ -72,6 +72,20 @@ def import_paypal(c,text):
  strange=tz_seen-{'BRT','BRST','UTC','GMT',''}
  if strange:out['aviso']=(out.get('aviso') or '')+f" Fuso {', '.join(sorted(strange))} no extrato: horários gravados como vieram (o app assume horário de Brasília)."
  return out
+def restore_db(body):
+ """Substitui dados.sqlite3 por um backup enviado pelo usuário, depois de validar e guardar o banco atual em backups/."""
+ if not body.startswith(b'SQLite format 3\x00'):raise ValueError('O arquivo não é um banco SQLite do painel (esperado dados.sqlite3).')
+ probe=sqlite3.connect(':memory:');probe.deserialize(body)
+ tables={r[0] for r in probe.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+ if not {'studies','paypal'}<=tables:raise ValueError('Banco sem as tabelas do painel (studies/paypal); arquivo errado?')
+ if probe.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('Banco corrompido (integrity_check falhou).')
+ counts={t:probe.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('studies','paypal')};probe.close()
+ saved=backup_db('antes-restaurar')
+ tmp=DB.with_suffix('.sqlite3.novo');tmp.write_bytes(body);os.replace(tmp,DB)
+ for extra in (DB.with_name(DB.name+'-wal'),DB.with_name(DB.name+'-journal')):
+  if extra.exists():extra.unlink()
+ with conn() as c:seed(c)
+ return {'restaurado':True,'estudos':counts['studies'],'paypal':counts['paypal'],'backup_anterior':saved}
 BACKUPS=ROOT/'backups'
 def backup_db(tag='import'):
  """Copia dados.sqlite3 para backups/ antes de alterações em massa; mantém as 10 mais recentes."""
@@ -235,6 +249,11 @@ class H(BaseHTTPRequestHandler):
    with conn() as c:self.respond(dashboard(c))
   elif path=='/api/downloads':
    with conn() as c:self.respond(latest_downloads(c))
+  elif path=='/api/backup':
+   # Cópia consistente do banco inteiro (estudos, PayPal, cotações, metas, histórico) para levar a outro computador.
+   with conn() as c:b=c.serialize()
+   name=f"prolific-painel-dados-{datetime.datetime.now():%Y%m%d-%H%M}.sqlite3"
+   self.send_response(200);self.send_header('Content-Type','application/vnd.sqlite3');self.send_header('Content-Length',str(len(b)));self.send_header('Content-Disposition',f'attachment; filename={name}');self.end_headers();self.wfile.write(b)
   elif path=='/api/report':
    q=parse_qs(urlparse(self.path).query);month=q.get('month',[''])[0];fmt=q.get('format',['csv'])[0]
    try:
@@ -254,8 +273,10 @@ class H(BaseHTTPRequestHandler):
   try:
    n=int(self.headers.get('Content-Length','0'))
    if n>12_000_000:raise ValueError('Arquivo muito grande (limite 12 MB).')
-   body=self.rfile.read(n);text=body.decode('utf-8-sig');parsed=urlparse(self.path);path=parsed.path;filename=parse_qs(parsed.query).get('filename',['arquivo.csv'])[0][:180]
+   body=self.rfile.read(n);parsed=urlparse(self.path);path=parsed.path;text='' if path=='/api/restore' else body.decode('utf-8-sig');filename=parse_qs(parsed.query).get('filename',['arquivo.csv'])[0][:180]
    backup=None
+   if path=='/api/restore':
+    result=restore_db(body);self.respond(result);return
    with conn() as c:
     if path.startswith('/api/import'):
      if path=='/api/import-latest':
