@@ -450,16 +450,20 @@ a {
   border-radius: 3px;
   background: #e6edf2;
 }
-.heat i.l1 {
+.heat i.l1,
+.heat-legend i.l1 {
   background: #bfe3e6;
 }
-.heat i.l2 {
+.heat i.l2,
+.heat-legend i.l2 {
   background: #7cc7cd;
 }
-.heat i.l3 {
+.heat i.l3,
+.heat-legend i.l3 {
   background: #2f9ba5;
 }
-.heat i.l4 {
+.heat i.l4,
+.heat-legend i.l4 {
   background: #087f8c;
 }
 .heat i.today {
@@ -477,6 +481,7 @@ a {
   width: 12px;
   height: 12px;
   border-radius: 3px;
+  background: #e6edf2;
 }
 .goal-form {
   display: grid;
@@ -711,19 +716,24 @@ html[data-theme='dark'] .badge.bad {
 html[data-theme='dark'] .bar,
 html[data-theme='dark'] .statbar .track,
 html[data-theme='dark'] .goal-banner .gb .track,
-html[data-theme='dark'] .heat i {
+html[data-theme='dark'] .heat i,
+html[data-theme='dark'] .heat-legend i {
   background: #223544;
 }
-html[data-theme='dark'] .heat i.l1 {
+html[data-theme='dark'] .heat i.l1,
+html[data-theme='dark'] .heat-legend i.l1 {
   background: #1f5a60;
 }
-html[data-theme='dark'] .heat i.l2 {
+html[data-theme='dark'] .heat i.l2,
+html[data-theme='dark'] .heat-legend i.l2 {
   background: #237a82;
 }
-html[data-theme='dark'] .heat i.l3 {
+html[data-theme='dark'] .heat i.l3,
+html[data-theme='dark'] .heat-legend i.l3 {
   background: #2a9aa5;
 }
-html[data-theme='dark'] .heat i.l4 {
+html[data-theme='dark'] .heat i.l4,
+html[data-theme='dark'] .heat-legend i.l4 {
   background: #4ec3cf;
 }
 html[data-theme='dark'] input[type='file'],
@@ -848,4 +858,49 @@ html[data-theme='dark'] .hour i {
 }
 html[data-theme='dark'] .hour.best i {
   background: #5fd0da;
+}
+
+/* Utilitários de layout (substituem style="" inline no HTML e nos templates do app.js) */
+.row-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.row-between {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+}
+.grow {
+  flex: 1;
+  min-width: 240px;
+}
+.full {
+  flex-basis: 100%;
+}
+.btn-end {
+  align-self: end;
+}
+.hidden {
+  display: none;
+}
+.tight {
+  margin: 0;
+}
+.tight-h2 {
+  margin: 0 0 4px;
+}
+.list-item {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rank-item {
+  margin: 13px 0;
+}
+.swatch-teal {
+  background: var(--teal);
+}
+.swatch-gold {
+  background: var(--gold);
 }

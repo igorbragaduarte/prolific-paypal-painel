@@ -44,7 +44,7 @@
             >Pesquisador<br /><select id="globalResearcher">
               <option value="">Todos</option>
             </select></label
-          ><button class="btn" id="clearGlobal" style="align-self: end">Limpar</button>
+          ><button class="btn btn-end" id="clearGlobal">Limpar</button>
         </div>
         <p class="mini">
           Filtros de estudo: período pela data de início, moeda e pesquisador. PayPal: período e moeda, sem
@@ -72,8 +72,8 @@
               <option value="week">Por semana</option>
             </select>
             <div class="legend">
-              <span><i style="background: #087f8c"></i>GBP aprovadas</span
-              ><span><i style="background: #f2b84b"></i>USD aprovadas</span>
+              <span><i class="swatch-teal"></i>GBP aprovadas</span
+              ><span><i class="swatch-gold"></i>USD aprovadas</span>
             </div>
             <div id="monthChart" class="graph"></div>
           </div>
@@ -281,7 +281,7 @@
               <tbody id="lotRows"></tbody>
             </table>
           </div>
-          <div id="lotDetail" class="detail" style="display: none"></div>
+          <div id="lotDetail" class="detail hidden"></div>
         </div>
       </section>
       <section id="diario" class="section">
@@ -362,10 +362,8 @@
             <h2>Calendário de atividade <small>(últimas 20 semanas)</small></h2>
             <div id="heatmap" class="heat"></div>
             <div class="heat-legend">
-              Menos <i style="background: #e6edf2"></i><i style="background: #bfe3e6"></i
-              ><i style="background: #7cc7cd"></i><i style="background: #2f9ba5"></i
-              ><i style="background: #087f8c"></i> Mais · passe o mouse para detalhes · linhas: segunda a
-              domingo
+              Menos <i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> Mais ·
+              passe o mouse para detalhes · linhas: segunda a domingo
             </div>
           </div>
           <div class="panel">
@@ -590,17 +588,17 @@
           compra já publicadas de 2026 ficam registradas com fonte da Receita; meses sem taxa fiscal ficam
           pendentes. Outras rendas, deduções e data efetiva de disponibilidade precisam de conferência.
         </div>
-        <div class="panel" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
-          <div style="flex: 1; min-width: 260px">
-            <h2 style="margin: 0 0 4px">Cotações oficiais pendentes</h2>
-            <p class="mini" style="margin: 0">
+        <div class="panel row-wrap">
+          <div class="grow">
+            <h2 class="tight-h2">Cotações oficiais pendentes</h2>
+            <p class="mini tight">
               Busca na API pública do Banco Central (PTAX) o dólar compra fiscal dos meses com crédito e o
               GBP→USD dos dias de crédito em libra. Só preenche o que está faltando; nada que você já
               cadastrou é alterado. É a única função do app que acessa a internet, e só quando você clica.
             </p>
           </div>
           <button class="btn" id="fetchRates">Buscar cotações oficiais (Banco Central)</button
-          ><span class="mini" id="fetchRatesMsg" style="flex-basis: 100%"></span>
+          ><span class="mini full" id="fetchRatesMsg"></span>
         </div>
         <div id="taxCards" class="grid"></div>
         <div class="panel">
@@ -702,7 +700,7 @@
               >Fonte verificada<br /><input
                 id="fiscalSource"
                 placeholder="URL ou documento da Receita" /></label
-            ><button class="btn" id="saveFiscal" style="align-self: end">Salvar taxa verificada</button>
+            ><button class="btn btn-end" id="saveFiscal">Salvar taxa verificada</button>
           </div>
         </div>
         <div class="panel">

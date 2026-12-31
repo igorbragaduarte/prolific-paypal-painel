@@ -331,7 +331,7 @@ function renderAtencao(ctx) {
   $('attentionList').innerHTML = attention
     .map(
       (x) =>
-        `<div class="panel clickable attention-item" data-tabto="${x.tab}"><div style="display:flex;justify-content:space-between;gap:15px"><h2>${esc(x.label)}</h2><span class="pill">${x.count}</span></div><p class="mini">${esc(x.desc)}</p><span class="mini">Abrir ${x.tab === 'ir' ? 'Financeiro → IR estimado' : 'Estudos → Auditoria'} →</span></div>`,
+        `<div class="panel clickable attention-item" data-tabto="${x.tab}"><div class="row-between"><h2>${esc(x.label)}</h2><span class="pill">${x.count}</span></div><p class="mini">${esc(x.desc)}</p><span class="mini">Abrir ${x.tab === 'ir' ? 'Financeiro → IR estimado' : 'Estudos → Auditoria'} →</span></div>`,
     )
     .join('');
   $('attentionList')
@@ -449,7 +449,7 @@ function renderVisao({ss, m, rr, series, approvedStudies, duration}) {
     .slice(0, 7)
     .map(
       (x) =>
-        `<div style="margin:13px 0"><div style="display:flex;justify-content:space-between"><b>${esc(x.name)}</b><span>${x.approved} aprovados</span></div><div class="bar"><i style="width:${Math.max(3, (100 * x.approved) / Math.max(1, rr[0]?.approved || 1))}%"></i></div></div>`,
+        `<div class="rank-item"><div class="row-between"><b>${esc(x.name)}</b><span>${x.approved} aprovados</span></div><div class="bar"><i style="width:${Math.max(3, (100 * x.approved) / Math.max(1, rr[0]?.approved || 1))}%"></i></div></div>`,
     )
     .join('');
   renderRatesNotice();
@@ -491,7 +491,7 @@ function renderAuditoria({screened, pending, minutes, applicableLots, screenMinu
         (row.onclick = () => {
           let lot = applicableLots[Number(row.dataset.lot)],
             box = $('lotDetail');
-          box.style.display = 'block';
+          box.classList.remove('hidden');
           box.innerHTML = `<b>${esc(lot.day)} · ${money(lot.amount, lot.currency)}</b><p>${esc(lot.status)}</p>${lot.matches.length ? lot.matches.map((match, i) => `<p><b>Possibilidade ${i + 1}:</b> ${match.map((m) => `${esc(m.title)} (${money(m.amount, lot.currency)})`).join(' + ')}</p>`).join('') : '<p>Nenhuma combinação exata nesta janela de 30 dias.</p>'}<p class="mini">Isto é uma sugestão para auditoria, não associação confirmada.</p>`;
         }),
     );
@@ -545,7 +545,7 @@ function renderEficiencia({ss, m, rr, approvedStudies, duration}) {
     ? extremes
         .map(
           (x, i) =>
-            `<div style="padding:9px 0;border-bottom:1px solid #e8eef2"><b>${esc(x.title)}</b><br><span class="mini">${esc(x.researcher)} · ${num(duration(x) * 60)} min · ${money(x.hourRate, chosen)}/h</span></div>`,
+            `<div class="list-item"><b>${esc(x.title)}</b><br><span class="mini">${esc(x.researcher)} · ${num(duration(x) * 60)} min · ${money(x.hourRate, chosen)}/h</span></div>`,
         )
         .join('')
     : '<div class="empty-state">Sem estudos aprovados com tempo válido nessa moeda.</div>';
@@ -1398,7 +1398,7 @@ $('fetchRates').onclick = () => fetchRates('fetchRatesMsg');
 function renderRatesNotice() {
   let missing = (state.metrics || {}).tax_missing || 0;
   $('ratesNotice').innerHTML = missing
-    ? `<div class="warning" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px"><span style="flex:1;min-width:240px"><b>${missing} crédito(s) PayPal sem cotação oficial</b> — a estimativa de IR está incompleta. Dá para preencher automaticamente com a PTAX do Banco Central.</span><button class="btn" id="fetchRatesHome">Buscar cotações oficiais</button><span class="mini" id="fetchRatesHomeMsg" style="flex-basis:100%"></span></div>`
+    ? `<div class="warning row-wrap"><span class="grow"><b>${missing} crédito(s) PayPal sem cotação oficial</b> — a estimativa de IR está incompleta. Dá para preencher automaticamente com a PTAX do Banco Central.</span><button class="btn" id="fetchRatesHome">Buscar cotações oficiais</button><span class="mini" id="fetchRatesHomeMsg" class="full"></span></div>`
     : '';
   let b = document.getElementById('fetchRatesHome');
   if (b) b.onclick = () => fetchRates('fetchRatesHomeMsg');
