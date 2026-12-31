@@ -455,6 +455,7 @@ function renderVisao({ss, m, rr, series, approvedStudies, duration}) {
     .join('');
   renderRatesNotice();
   renderGoalBanner();
+  renderPace();
 }
 function renderAuditoria({screened, pending, minutes, applicableLots, screenMinutes, screenGBP, screenUSD}) {
   cards('auditCards', [
@@ -498,6 +499,7 @@ function renderAuditoria({screened, pending, minutes, applicableLots, screenMinu
     );
 }
 function renderEficiencia({ss, m, rr, approvedStudies, duration}) {
+  renderEffExtras({ss, approvedStudies});
   // Eficiência: denominador inclui TODO o tempo registrado por moeda, inclusive triagens/devolvidos/pendentes.
   let allHours = (c) => ss.filter((x) => x.currency === c).reduce((sum, x) => sum + duration(x), 0),
     fullRate = (c) => (allHours(c) ? (c === 'GBP' ? m.earned_gbp : m.earned_usd) / allHours(c) : 0);
@@ -693,7 +695,8 @@ function renderPesquisadores({ss, rr}) {
     ? `<div class="detail"><b>${esc(person.name)}</b> <span class="pill">${person.approved} aprovados</span><p>Ganho/hora GBP: <b>${hrs('GBP') ? money(person.gbp / hrs('GBP'), 'GBP') : '—'}</b> · USD: <b>${hrs('USD') ? money(person.usd / hrs('USD'), 'USD') : '—'}</b></p><p class="mini">${person.pending} pendentes · ${person.screened} triagens · ${person.total} participações. Ganho/hora calculado somente nos estudos aprovados da respectiva moeda.</p></div>`
     : '';
 }
-function renderPaypal({pp}) {
+function renderPaypal({ss, pp}) {
+  renderPaypalExtras({ss, pp});
   let pf = (state.paypal_forecast || {})[$('forecastCurrency').value],
     inputAmount = Number($('forecastAmount').value);
   $('forecastResult').innerHTML =
@@ -802,6 +805,17 @@ function render() {
   dirtySections = new Set(Object.keys(sectionRenderers));
   renderAttentionCount(ctx);
   renderSection(currentTab);
+  updateTitle();
+}
+// Título da aba do navegador mostra o progresso de hoje.
+function updateTitle() {
+  try {
+    let s = periodSnapshot(),
+      goal = s.g.daily_tasks;
+    document.title = `${goal && s.t.done >= goal ? '✅ ' : ''}${s.t.done}${goal ? '/' + goal : ''} · ${usdFmt(s.t.usd)} — Prolific + PayPal`;
+  } catch (e) {
+    console.error(e);
+  }
 }
 function renderSection(tab) {
   if (!ctx || !dirtySections.has(tab)) return;
@@ -1259,6 +1273,7 @@ function renderDaily() {
   let hours = {},
     hourFilter = $('hourStudy').value,
     hourSet = hourFilter ? ss.filter((x) => (x.title || '').startsWith(hourFilter)) : ss;
+  renderWeekHour(hourSet);
   for (let x of hourSet) {
     let h = new Date(x.started).getHours(),
       o = hours[h] || (hours[h] = {h, done: 0, finished: 0, approved: 0, usd: 0});
@@ -1325,6 +1340,9 @@ function renderDaily() {
     ? `<div class="tablewrap"><table><thead><tr><th>Início</th><th>Dias</th><th>Estudo</th><th>Pesquisador</th><th>Valor</th></tr></thead><tbody>${aging.map((x) => `<tr><td>${date(x.started)}</td><td><b>${Math.floor((today - new Date(x.started)) / 86400000)}</b></td><td>${esc(x.title)}</td><td>${esc(x.researcher)}</td><td>${money(x.reward + x.bonus, x.currency)}</td></tr>`).join('')}</tbody></table></div>`
     : '<div class="empty-state">Nenhum estudo em análise há mais de 14 dias.</div>';
   if (!goalsDirty) for (let [id, name] of goalFields) $(id).value = g[name] ?? '';
+  renderMonthBars();
+  renderTrend();
+  renderRecords();
 }
 $('hourStudy').onchange = () => renderDaily();
 const goalFields = [
@@ -1510,6 +1528,9 @@ for (let id of [
   'comparePeriod',
   'forecastCurrency',
   'forecastAmount',
+  'monthMetric',
+  'trendMetric',
+  'cumCurrency',
 ])
   $(id).addEventListener('input', render);
 async function upload(id, type) {
@@ -1619,6 +1640,602 @@ document.addEventListener('click', (e) => {
   applySorts();
 });
 
+// ===== Gráficos adicionais (SVG puro, sem dependências) =====
+const PALETTE = ['#087f8c', '#f2b84b', '#7b5ea7', '#e36c5a', '#3f8f5f', '#4f6fb3', '#c0699a', '#8a7a2c'];
+function svgOpen(W, H, label) {
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}" class="chart">`;
+}
+function niceMax(v) {
+  if (!(v > 0)) return 1;
+  let p = Math.pow(10, Math.floor(Math.log10(v))),
+    f = v / p;
+  return ([1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((n) => f <= n) || 10) * p;
+}
+// Rótulos curtos de eixo: 1.2k, 350, 7,5
+const shortNum = (v) =>
+  Math.abs(v) >= 1000 ? num(v / 1000) + 'k' : Math.abs(v) >= 10 ? num(Math.round(v)) : num(v);
+function chartLegend(items) {
+  return `<div class="legend">${items.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.label)}</span>`).join('')}</div>`;
+}
+// series: [{label, color, values:[number|null], dashed, points}] · opts: {labels, fmt, hLine:{value,label}, title}
+function lineChart(target, series, opts = {}) {
+  let el = $(target),
+    n = Math.max(0, ...series.map((s) => s.values.length));
+  if (!n || !series.some((s) => s.values.some((v) => v != null))) {
+    el.innerHTML = '<div class="empty-state">Sem dados para este gráfico.</div>';
+    return;
+  }
+  let W = 620,
+    H = 230,
+    L = 50,
+    R = 12,
+    T = 14,
+    B = 34,
+    fmt = opts.fmt || ((v) => num(v)),
+    labels = opts.labels || [],
+    max = niceMax(
+      Math.max(
+        opts.hLine ? opts.hLine.value : 0,
+        ...series.flatMap((s) => s.values.filter((v) => v != null)),
+      ),
+    ),
+    x = (i) => L + (n === 1 ? 0 : (i * (W - L - R)) / (n - 1)),
+    y = (v) => T + (H - T - B) * (1 - v / max),
+    step = Math.ceil(n / 8);
+  let grid = [0, 0.25, 0.5, 0.75, 1]
+    .map(
+      (f) =>
+        `<line x1="${L}" x2="${W - R}" y1="${y(max * f)}" y2="${y(max * f)}" class="grid"/><text x="${L - 6}" y="${y(max * f) + 4}" text-anchor="end" class="axis">${esc(shortNum(max * f))}</text>`,
+    )
+    .join('');
+  let xl = labels
+    .map((l, i) =>
+      i % step === 0 && i <= n - step / 2
+        ? `<text x="${x(i)}" y="${H - 10}" text-anchor="middle" class="axis">${esc(l)}</text>`
+        : '',
+    )
+    .join('');
+  let paths = series
+    .map((s) => {
+      let d = '',
+        pts = '';
+      s.values.forEach((v, i) => {
+        if (v == null) return;
+        d += (d && s.values[i - 1] != null ? 'L' : 'M') + x(i) + ' ' + y(v) + ' ';
+        if (s.points !== false)
+          pts += `<circle cx="${x(i)}" cy="${y(v)}" r="2.5" fill="${s.color}"><title>${esc((labels[i] || '') + ': ' + fmt(v) + (s.label ? ' · ' + s.label : ''))}</title></circle>`;
+      });
+      return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2"${s.dashed ? ' stroke-dasharray="5 4"' : ''}/>${pts}`;
+    })
+    .join('');
+  let hl = opts.hLine
+    ? `<line x1="${L}" x2="${W - R}" y1="${y(opts.hLine.value)}" y2="${y(opts.hLine.value)}" class="goal-line"/><text x="${W - R}" y="${y(opts.hLine.value) - 4}" text-anchor="end" class="axis goal-text">${esc(opts.hLine.label)}</text>`
+    : '';
+  el.innerHTML = `${svgOpen(W, H, opts.title || 'Gráfico de linhas')}${grid}${hl}${paths}${xl}</svg>${chartLegend(series.filter((s) => s.label))}`;
+}
+// points: [{x (min), y, color, title}] · opts: {fmtY, refLines:[{slope (por hora), label}], legend:[{label,color}]}
+function scatterChart(target, points, opts = {}) {
+  let el = $(target);
+  if (!points.length) {
+    el.innerHTML = '<div class="empty-state">Sem estudos aprovados com tempo válido nessa moeda.</div>';
+    return;
+  }
+  let W = 620,
+    H = 260,
+    L = 50,
+    R = 12,
+    T = 14,
+    B = 34,
+    fmtY = opts.fmtY || ((v) => num(v)),
+    maxX = niceMax(Math.max(...points.map((p) => p.x))),
+    maxY = niceMax(Math.max(...points.map((p) => p.y))),
+    x = (v) => L + (v / maxX) * (W - L - R),
+    y = (v) => T + (H - T - B) * (1 - v / maxY);
+  let grid = [0, 0.25, 0.5, 0.75, 1]
+    .map(
+      (f) =>
+        `<line x1="${L}" x2="${W - R}" y1="${y(maxY * f)}" y2="${y(maxY * f)}" class="grid"/><text x="${L - 6}" y="${y(maxY * f) + 4}" text-anchor="end" class="axis">${esc(shortNum(maxY * f))}</text><text x="${x(maxX * f)}" y="${H - 10}" text-anchor="middle" class="axis">${esc(num(maxX * f))} min</text>`,
+    )
+    .join('');
+  let refs = (opts.refLines || [])
+    .map((r) => {
+      let xe = Math.min(maxX, (maxY * 60) / r.slope),
+        ye = (r.slope * xe) / 60;
+      return `<line x1="${x(0)}" y1="${y(0)}" x2="${x(xe)}" y2="${y(ye)}" class="ref-line"/><text x="${x(xe) - 4}" y="${y(ye) + (ye >= maxY * 0.9 ? 12 : -5)}" text-anchor="end" class="axis">${esc(r.label)}</text>`;
+    })
+    .join('');
+  let dots = points
+    .map(
+      (p) =>
+        `<circle cx="${x(p.x)}" cy="${y(p.y)}" r="4" fill="${p.color}" fill-opacity=".75"><title>${esc(p.title)}</title></circle>`,
+    )
+    .join('');
+  el.innerHTML = `${svgOpen(W, H, 'Dispersão tempo × valor')}${grid}${refs}${dots}</svg>${opts.legend ? chartLegend(opts.legend) : ''}`;
+}
+// items: [{label, value, future}] · barras do mês com linha de meta
+function dayBars(target, items, goal, fmt) {
+  let el = $(target),
+    n = items.length,
+    W = 620,
+    H = 200,
+    L = 44,
+    R = 8,
+    T = 14,
+    B = 26,
+    max = niceMax(Math.max(goal || 0, ...items.map((i) => i.value || 0))),
+    bw = (W - L - R) / n,
+    y = (v) => T + (H - T - B) * (1 - v / max);
+  let bars = items
+    .map((it, i) => {
+      let v = it.value || 0,
+        cls = goal && v >= goal ? 'hit' : 'miss';
+      return `<rect class="bar ${cls}" x="${L + i * bw + 1}" y="${y(v)}" width="${Math.max(1, bw - 2)}" height="${y(0) - y(v)}" rx="2"><title>${esc(it.label + ': ' + fmt(v))}</title></rect>${
+        i % 2 === 0
+          ? `<text x="${L + i * bw + bw / 2}" y="${H - 8}" text-anchor="middle" class="axis">${i + 1}</text>`
+          : ''
+      }`;
+    })
+    .join('');
+  let g = goal
+    ? `<line x1="${L}" x2="${W - R}" y1="${y(goal)}" y2="${y(goal)}" class="goal-line"/><text x="${W - R}" y="${y(goal) - 4}" text-anchor="end" class="axis goal-text">meta ${esc(fmt(goal))}</text>`
+    : '';
+  let grid = [0.5, 1]
+    .map(
+      (f) =>
+        `<line x1="${L}" x2="${W - R}" y1="${y(max * f)}" y2="${y(max * f)}" class="grid"/><text x="${L - 6}" y="${y(max * f) + 4}" text-anchor="end" class="axis">${esc(shortNum(max * f))}</text>`,
+    )
+    .join('');
+  el.innerHTML = `${svgOpen(W, H, 'Dia a dia do mês')}${grid}${g}${bars}</svg>`;
+}
+const studyMinutes = (x) =>
+  x.completed && x.started ? Math.max(0, (new Date(x.completed) - new Date(x.started)) / 60000) : 0;
+const shortLabel = (d) =>
+  `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+function median(arr) {
+  if (!arr.length) return 0;
+  let a = [...arr].sort((p, q) => p - q),
+    m = a.length >> 1;
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+// Sessões: tarefas em sequência (qualquer status) com pausa < 30 min entre a conclusão de uma e o início da próxima.
+function workSessions(ss) {
+  let list = ss.filter((x) => x.started && x.completed).sort((a, b) => a.started.localeCompare(b.started)),
+    sessions = [],
+    cur = null;
+  for (let x of list) {
+    let st = new Date(x.started),
+      en = new Date(x.completed);
+    if (cur && st - cur.end < 30 * 60000) {
+      cur.tasks.push(x);
+      if (en > cur.end) cur.end = en;
+    } else {
+      cur = {start: st, end: en, tasks: [x]};
+      sessions.push(cur);
+    }
+  }
+  for (let s of sessions) {
+    s.hours = Math.max(1 / 60, (s.end - s.start) / 3600000);
+    s.taskHours = s.tasks.reduce((n, x) => n + studyMinutes(x), 0) / 60;
+    s.usd = s.tasks.filter((x) => x.currency === 'USD').reduce((n, x) => n + paidValue(x), 0);
+    s.done = s.tasks.filter((x) => x.status === 'APPROVED' || x.status === 'AWAITING REVIEW').length;
+  }
+  return sessions;
+}
+// --- Hoje: ritmo da meta do mês
+function renderPace() {
+  let s = periodSnapshot(),
+    g = s.g,
+    panel = $('pacePanel');
+  if (!g.monthly_usd && !g.monthly_tasks) {
+    panel.classList.add('hidden');
+    return;
+  }
+  panel.classList.remove('hidden');
+  let useUsd = !!g.monthly_usd,
+    goal = useUsd ? g.monthly_usd : g.monthly_tasks,
+    key = useUsd ? 'usd' : 'done',
+    fmt = useUsd ? usdFmt : (v) => num(v),
+    {avgDone, avgUsd} = activeStats(s),
+    wi = workInfo(s),
+    perDay = useUsd ? avgUsd : avgDone,
+    labels = [],
+    actual = [],
+    ideal = [],
+    proj = [],
+    cum = 0;
+  for (let d = 1; d <= s.daysInMonth; d++) {
+    let day = new Date(s.today.getFullYear(), s.today.getMonth(), d),
+      b = s.days[dayKey(day)];
+    labels.push(String(d));
+    ideal.push((goal * d) / s.daysInMonth);
+    if (d <= s.dayOfMonth) {
+      cum += b ? b[key] : 0;
+      actual.push(cum);
+      proj.push(d === s.dayOfMonth ? cum : null);
+    } else {
+      actual.push(null);
+      proj.push(null);
+    }
+  }
+  // Projeção: a partir de hoje, soma a média dos dias ativos nos dias de trabalho restantes (distribuídos no calendário).
+  if (perDay && s.dayOfMonth < s.daysInMonth) {
+    let left = s.daysInMonth - s.dayOfMonth,
+      perCal = (perDay * wi.leftM) / left,
+      v = cum;
+    for (let d = s.dayOfMonth + 1; d <= s.daysInMonth; d++) {
+      v += perCal;
+      proj[d - 1] = v;
+    }
+  }
+  lineChart(
+    'paceChart',
+    [
+      {label: 'Acumulado', color: '#087f8c', values: actual},
+      {label: 'Projeção no ritmo atual', color: '#087f8c', values: proj, dashed: true, points: false},
+      {label: 'Linha ideal', color: '#9fb3c0', values: ideal, dashed: true, points: false},
+    ],
+    {labels, fmt, hLine: {value: goal, label: 'meta ' + fmt(goal)}, title: 'Ritmo da meta do mês'},
+  );
+  let idealToday = (goal * s.dayOfMonth) / s.daysInMonth,
+    diff = cum - idealToday,
+    final = proj[s.daysInMonth - 1] ?? cum,
+    hitDay = null;
+  for (let d = 0; d < s.daysInMonth; d++)
+    if ((actual[d] ?? proj[d] ?? 0) >= goal) {
+      hitDay = d + 1;
+      break;
+    }
+  $('paceSub').textContent =
+    `${s.today.toLocaleDateString('pt-BR', {month: 'long'})} · ${fmt(cum)} de ${fmt(goal)}`;
+  $('paceNote').innerHTML =
+    cum >= goal
+      ? `✅ Meta batida com ${fmt(cum - goal)} de sobra.`
+      : `${diff >= 0 ? 'Adiantado' : 'Atrasado'} <b>${fmt(Math.abs(diff))}</b> em relação à linha ideal. ` +
+        (perDay
+          ? hitDay
+            ? `No ritmo atual (${fmt(perDay)}/dia ativo) a meta é batida por volta do dia <b>${hitDay}</b>; o mês fecharia em ~${fmt(final)}.`
+            : `No ritmo atual (${fmt(perDay)}/dia ativo) o mês fecharia em ~${fmt(final)} — faltariam ${fmt(goal - final)}.`
+          : 'Sem dias ativos recentes para projetar.');
+}
+// --- Metas e histórico: mês dia a dia, tendência, dia×hora, recordes
+function renderMonthBars() {
+  let s = periodSnapshot(),
+    metric = $('monthMetric').value,
+    fmt = metric === 'usd' ? usdFmt : (v) => num(v),
+    goal = metric === 'usd' ? s.g.daily_usd : s.g.daily_tasks,
+    items = [];
+  for (let d = 1; d <= s.daysInMonth; d++) {
+    let day = new Date(s.today.getFullYear(), s.today.getMonth(), d),
+      b = s.days[dayKey(day)];
+    items.push({label: day.toLocaleDateString('pt-BR'), value: d <= s.dayOfMonth && b ? b[metric] : 0});
+  }
+  dayBars('monthBars', items, goal || null, fmt);
+}
+function renderTrend() {
+  let s = periodSnapshot(),
+    metric = $('trendMetric').value,
+    N = 90,
+    labels = [],
+    raw = [],
+    ma = [];
+  for (let i = N - 1; i >= 0; i--) {
+    let day = addDays(s.today, -i),
+      b = s.days[dayKey(day)];
+    labels.push(shortLabel(day));
+    raw.push(b ? (metric === 'rate' ? (b.hours ? b.usd / b.hours : 0) : b[metric]) : 0);
+  }
+  for (let i = 0; i < N; i++) {
+    let from = Math.max(0, i - 6),
+      slice = raw.slice(from, i + 1);
+    if (metric === 'rate') {
+      let act = slice.filter((v) => v > 0);
+      ma.push(act.length ? act.reduce((a, b) => a + b, 0) / act.length : null);
+    } else ma.push(slice.reduce((a, b) => a + b, 0) / slice.length);
+  }
+  let fmt = metric === 'done' ? (v) => num(v) : usdFmt,
+    goal = metric === 'done' ? s.g.daily_tasks : metric === 'usd' ? s.g.daily_usd : null;
+  lineChart(
+    'trendChart',
+    [
+      {label: 'Dia', color: '#cfdde5', values: raw.map((v) => (v > 0 ? v : null)), points: false},
+      {label: 'Média 7 dias', color: '#087f8c', values: ma, points: false},
+    ],
+    {labels, fmt, hLine: goal ? {value: goal, label: 'meta ' + fmt(goal)} : null, title: 'Tendência'},
+  );
+}
+function renderWeekHour(hourSet) {
+  let names = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'],
+    cells = Array.from({length: 7}, () =>
+      Array.from({length: 24}, () => ({done: 0, finished: 0, approved: 0, usd: 0})),
+    );
+  for (let x of hourSet) {
+    let d = new Date(x.started),
+      c = cells[(d.getDay() + 6) % 7][d.getHours()];
+    if (x.status === 'APPROVED' || x.status === 'AWAITING REVIEW') c.done++;
+    if (x.status !== 'AWAITING REVIEW') {
+      c.finished++;
+      if (x.status === 'APPROVED') {
+        c.approved++;
+        if (x.currency === 'USD') c.usd += paidValue(x);
+      }
+    }
+  }
+  let top = Math.max(1, ...cells.flat().map((c) => c.done)),
+    lvl = (v) => (!v ? '' : v >= top * 0.75 ? 'l4' : v >= top * 0.5 ? 'l3' : v >= top * 0.25 ? 'l2' : 'l1');
+  $('weekHourHeat').innerHTML =
+    `<div class="wh-row wh-head"><span></span>${Array.from({length: 24}, (_, h) => `<span>${h % 3 === 0 ? h : ''}</span>`).join('')}</div>` +
+    cells
+      .map(
+        (row, i) =>
+          `<div class="wh-row"><span>${names[i]}</span>${row
+            .map(
+              (c, h) =>
+                `<i class="${lvl(c.done)}" title="${esc(`${names[i]} ${h}h: ${c.done} tarefas${c.finished ? ' · ' + Math.round((100 * c.approved) / c.finished) + '% aprovação' : ''}${c.usd ? ' · ' + usdFmt(c.usd) : ''}`)}"></i>`,
+            )
+            .join('')}</div>`,
+      )
+      .join('');
+}
+function renderRecords() {
+  let s = periodSnapshot(),
+    days = Object.values(s.days).filter((b) => b.done > 0),
+    best = (arr, key) => arr.reduce((m, b) => (!m || b[key] > m[key] ? b : m), null),
+    weeks = {},
+    months = {};
+  for (let b of days) {
+    let d = new Date(b.day + 'T00:00:00'),
+      wk = dayKey(addDays(d, -((d.getDay() + 6) % 7))),
+      mk = b.day.slice(0, 7);
+    (weeks[wk] = weeks[wk] || {day: wk, done: 0, usd: 0}).done += b.done;
+    weeks[wk].usd += b.usd;
+    (months[mk] = months[mk] || {day: mk, done: 0, usd: 0}).done += b.done;
+    months[mk].usd += b.usd;
+  }
+  let sessions = workSessions(s.ss),
+    longest = sessions.reduce((m, x) => (!m || x.hours > m.hours ? x : m), null),
+    richest = sessions.reduce((m, x) => (!m || x.usd > m.usd ? x : m), null),
+    bestRate = best(
+      days.filter((b) => b.done >= 3 && b.hours > 0).map((b) => ({...b, rate: b.usd / b.hours})),
+      'rate',
+    ),
+    fmtDay = (k) =>
+      k.length === 7
+        ? k.split('-').reverse().join('/')
+        : new Date(k + 'T00:00:00').toLocaleDateString('pt-BR'),
+    rows = [
+      [
+        'Melhor dia (tarefas)',
+        best(days, 'done'),
+        (b) => `${b.done} tarefas · ${usdFmt(b.usd)}`,
+        (b) => fmtDay(b.day),
+      ],
+      [
+        'Melhor dia (US$)',
+        best(days, 'usd'),
+        (b) => `${usdFmt(b.usd)} · ${b.done} tarefas`,
+        (b) => fmtDay(b.day),
+      ],
+      [
+        'Melhor dia (US$/h)',
+        bestRate,
+        (b) => `${usdFmt(b.rate)}/h · ${num(b.hours)} h`,
+        (b) => fmtDay(b.day),
+      ],
+      [
+        'Melhor semana',
+        best(Object.values(weeks), 'usd'),
+        (b) => `${usdFmt(b.usd)} · ${b.done} tarefas`,
+        (b) => 'semana de ' + fmtDay(b.day),
+      ],
+      [
+        'Melhor mês',
+        best(Object.values(months), 'usd'),
+        (b) => `${usdFmt(b.usd)} · ${b.done} tarefas`,
+        (b) => fmtDay(b.day),
+      ],
+      [
+        'Sessão mais longa',
+        longest,
+        (x) => `${num(x.hours)} h · ${x.done} tarefas`,
+        (x) =>
+          shortLabel(x.start) +
+          ' ' +
+          x.start.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}),
+      ],
+      [
+        'Sessão mais rentável',
+        richest,
+        (x) => `${usdFmt(x.usd)} em ${num(x.hours)} h`,
+        (x) =>
+          shortLabel(x.start) +
+          ' ' +
+          x.start.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}),
+      ],
+    ];
+  $('records').innerHTML =
+    rows
+      .filter(([, v]) => v)
+      .map(
+        ([label, v, val, when]) =>
+          `<div class="record"><span>${esc(label)}</span><b>${esc(val(v))}</b><small>${esc(when(v))}</small></div>`,
+      )
+      .join('') || '<div class="empty-state">Ainda sem dados.</div>';
+}
+// --- Eficiência: dispersão, duração, tipos, sessões
+function renderEffExtras({ss, approvedStudies}) {
+  let cur = $('effCurrency').value,
+    pts = approvedStudies.filter((x) => x.currency === cur && studyMinutes(x) > 0),
+    names = [...new Set(pts.map((x) => x.researcher))],
+    counts = Object.fromEntries(names.map((n) => [n, pts.filter((x) => x.researcher === n).length])),
+    topNames = names.sort((a, b) => counts[b] - counts[a]).slice(0, PALETTE.length - 1),
+    color = (n) => (topNames.includes(n) ? PALETTE[topNames.indexOf(n)] : '#9fb3c0');
+  scatterChart(
+    'scatterChart',
+    pts.map((x) => ({
+      x: studyMinutes(x),
+      y: x.reward + x.bonus,
+      color: color(x.researcher),
+      title: `${x.title} · ${x.researcher} · ${num(studyMinutes(x))} min · ${money(x.reward + x.bonus, cur)} (${money(((x.reward + x.bonus) * 60) / studyMinutes(x), cur)}/h)`,
+    })),
+    {
+      fmtY: (v) => money(v, cur),
+      refLines: [
+        {slope: 10, label: '10/h'},
+        {slope: 20, label: '20/h'},
+      ],
+      legend: [
+        ...topNames.map((n) => ({label: n, color: color(n)})),
+        ...(names.length > topNames.length ? [{label: 'outros', color: '#9fb3c0'}] : []),
+      ],
+    },
+  );
+  let mins = ss.filter((x) => studyMinutes(x) > 0).map(studyMinutes),
+    bins = [
+      ['até 5 min', 0, 5],
+      ['5–10', 5, 10],
+      ['10–15', 10, 15],
+      ['15–20', 15, 20],
+      ['20–30', 20, 30],
+      ['30–60', 30, 60],
+      ['mais de 60', 60, Infinity],
+    ];
+  simpleBars(
+    'durationHist',
+    bins.map(([label, a, b]) => ({label, value: mins.filter((m) => m >= a && m < b).length})),
+  );
+  $('durationNote').textContent = mins.length
+    ? `${mins.length} participações com tempo · mediana ${num(median(mins))} min · média ${num(mins.reduce((a, b) => a + b, 0) / mins.length)} min.`
+    : 'Sem tempos registrados.';
+  let types = {};
+  for (let x of ss) {
+    let k = (x.title || '').replace(/\s*[-–—:]\s*Evaluation.*$/i, '').trim() || 'Sem título',
+      o = types[k] || (types[k] = {label: k, value: 0, usd: 0, gbp: 0});
+    o.value++;
+    if (x.status === 'APPROVED') o[x.currency.toLowerCase()] += x.reward + x.bonus;
+  }
+  let tl = Object.values(types).sort((a, b) => b.value - a.value),
+    shown = tl.slice(0, 7),
+    rest = tl.slice(7);
+  if (rest.length)
+    shown.push(
+      rest.reduce(
+        (o, t) => ({
+          label: `outros (${rest.length})`,
+          value: o.value + t.value,
+          usd: o.usd + t.usd,
+          gbp: o.gbp + t.gbp,
+        }),
+        {value: 0, usd: 0, gbp: 0},
+      ),
+    );
+  simpleBars(
+    'studyTypes',
+    shown.map((t) => ({
+      label: `${t.label} · ${[t.usd ? usdFmt(t.usd) : '', t.gbp ? money(t.gbp, 'GBP') : ''].filter(Boolean).join(' + ') || '—'}`,
+      value: t.value,
+    })),
+    '#7b5ea7',
+  );
+  let sessions = workSessions(ss),
+    hours = sessions.reduce((n, x) => n + x.hours, 0),
+    taskHours = sessions.reduce((n, x) => n + x.taskHours, 0),
+    usd = sessions.reduce((n, x) => n + x.usd, 0),
+    recent = sessions.slice(-8).reverse();
+  $('sessions').innerHTML = sessions.length
+    ? `<div class="metric-row"><span class="metric-chip">${sessions.length} sessões</span><span class="metric-chip">mediana ${num(median(sessions.map((x) => x.hours)) * 60)} min · ${num(median(sessions.map((x) => x.done)))} tarefas</span><span class="metric-chip">${usdFmt(hours ? usd / hours : 0)}/h na sessão</span><span class="metric-chip">${usdFmt(taskHours ? usd / taskHours : 0)}/h na tarefa</span></div><div class="session-list">${recent
+        .map(
+          (x) =>
+            `<div class="row-between"><span>${shortLabel(x.start)} ${x.start.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'})}–${x.end.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'})}</span><span>${x.done} tarefas · ${usdFmt(x.usd)} · ${num(x.hours * 60)} min</span></div>`,
+        )
+        .join('')}</div>`
+    : '<div class="empty-state">Sem sessões no período.</div>';
+}
+// --- PayPal: ganho × recebido acumulado e taxa efetiva
+function renderPaypalExtras({ss, pp}) {
+  let cur = $('cumCurrency').value,
+    earned = {},
+    received = {};
+  for (let x of ss)
+    if (x.currency === cur && x.started && paidValue(x) > 0)
+      earned[x.started.slice(0, 10)] = (earned[x.started.slice(0, 10)] || 0) + paidValue(x);
+  for (let x of pp)
+    if (x.currency === cur && x.type === 'Mass Pay Payment' && x.status === 'Completed')
+      received[x.dt.slice(0, 10)] = (received[x.dt.slice(0, 10)] || 0) + x.total;
+  let keys = [...new Set([...Object.keys(earned), ...Object.keys(received)])].sort();
+  if (!keys.length) {
+    $('cumChart').innerHTML = '<div class="empty-state">Sem dados nessa moeda.</div>';
+    $('cumNote').textContent = '';
+  } else {
+    let start = new Date(keys[0] + 'T00:00:00'),
+      end = new Date(),
+      labels = [],
+      a = [],
+      b = [],
+      ca = 0,
+      cb = 0;
+    for (let d = start; d <= end; d = addDays(d, 1)) {
+      let k = dayKey(d);
+      ca += earned[k] || 0;
+      cb += received[k] || 0;
+      labels.push(shortLabel(d));
+      a.push(ca);
+      b.push(cb);
+    }
+    lineChart(
+      'cumChart',
+      [
+        {label: 'Ganho (aprovados + triagens)', color: '#087f8c', values: a, points: false},
+        {label: 'Recebido no PayPal', color: '#f2b84b', values: b, points: false},
+      ],
+      {labels, fmt: (v) => money(v, cur), title: 'Ganho × recebido'},
+    );
+    $('cumNote').innerHTML =
+      `Ganho ${money(ca, cur)} · recebido ${money(cb, cur)} · <b>${money(Math.max(0, ca - cb), cur)}</b> ainda não creditado (ou pago antes do período filtrado). A distância horizontal entre as linhas é o atraso típico do Prolific.`;
+  }
+  let conv = state.paypal_forecast || {},
+    series = ['GBP', 'USD']
+      .map((c, i) => ({
+        c,
+        list: (conv[c]?.all_conversions || []).slice().sort((p, q) => p.dt.localeCompare(q.dt)),
+        color: i ? '#f2b84b' : '#087f8c',
+      }))
+      .filter((s) => s.list.length);
+  if (!series.length) {
+    $('rateTrend').innerHTML = '<div class="empty-state">Nenhuma conversão concluída ainda.</div>';
+    return;
+  }
+  let all = series.flatMap((s) => s.list.map((x) => x.dt.slice(0, 10))).sort(),
+    days = [...new Set(all)],
+    labels = days.map((k) => shortLabel(new Date(k + 'T00:00:00')));
+  lineChart(
+    'rateTrend',
+    series.map((s) => ({
+      label: `R$ por ${s.c}`,
+      color: s.color,
+      values: days.map((k) => {
+        let same = s.list.filter((x) => x.dt.slice(0, 10) === k);
+        return same.length
+          ? same.reduce((n, x) => n + x.brl, 0) / same.reduce((n, x) => n + x.foreign, 0)
+          : null;
+      }),
+    })),
+    {labels, fmt: (v) => 'R$ ' + num(v), title: 'Taxa efetiva'},
+  );
+}
+// Atalhos: 1–5 trocam o grupo de abas; "/" foca a busca da aba atual.
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,select,textarea')) return;
+  let names = Object.keys(groups);
+  if (e.key >= '1' && e.key <= String(names.length)) {
+    let gname = names[Number(e.key) - 1];
+    activateTab(lastTab[gname] || groups[gname][0][0]);
+  } else if (e.key === '/') {
+    e.preventDefault();
+    document
+      .querySelector('.section.active input[type="search"], .section.active input[type="text"]')
+      ?.focus();
+  }
+});
 // Tema claro/escuro: segue o sistema, salvo override em localStorage.
 (function () {
   let saved = localStorage.getItem('tema');

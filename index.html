@@ -61,6 +61,11 @@
         <div id="goalBanner" class="goal-banner"></div>
         <div id="ratesNotice"></div>
         <div class="streak" id="streakRow"></div>
+        <div class="panel" id="pacePanel">
+          <h2>Ritmo da meta do mês <small id="paceSub"></small></h2>
+          <div id="paceChart"></div>
+          <p class="mini" id="paceNote"></p>
+        </div>
         <div class="section-label">Resumo geral (respeita o período selecionado no topo)</div>
         <div id="cards" class="grid"></div>
         <div class="metric-row" id="quickInsights"></div>
@@ -374,6 +379,33 @@
         </div>
         <div class="two">
           <div class="panel">
+            <h2>Este mês, dia a dia</h2>
+            <div class="chart-control">
+              <select id="monthMetric">
+                <option value="done">Tarefas concluídas</option>
+                <option value="usd">US$ ganhos</option>
+              </select>
+            </div>
+            <div id="monthBars"></div>
+            <p class="mini">
+              Barras verdes bateram a meta do dia; a linha tracejada é a meta. Dias futuros ficam vazios.
+            </p>
+          </div>
+          <div class="panel">
+            <h2>Tendência <small>(média móvel de 7 dias)</small></h2>
+            <div class="chart-control">
+              <select id="trendMetric">
+                <option value="done">Tarefas por dia</option>
+                <option value="usd">US$ por dia</option>
+                <option value="rate">US$ por hora</option>
+              </select>
+            </div>
+            <div id="trendChart"></div>
+            <p class="mini">Últimos 90 dias. A média de 7 dias suaviza folgas e picos e mostra a direção.</p>
+          </div>
+        </div>
+        <div class="two">
+          <div class="panel">
             <h2>Calendário de atividade <small>(últimas 20 semanas)</small></h2>
             <div id="heatmap" class="heat"></div>
             <div class="heat-legend">
@@ -396,6 +428,23 @@
             <p class="mini">
               Por hora de início: quantidade concluída e taxa de aprovação entre estudos finalizados
               (aprovados, triagens e devoluções). Hora local do navegador.
+            </p>
+          </div>
+        </div>
+        <div class="two">
+          <div class="panel">
+            <h2>Dia da semana × hora <small>(tarefas concluídas)</small></h2>
+            <div id="weekHourHeat" class="weekhour"></div>
+            <p class="mini">
+              Mesmo filtro de estudo do gráfico de horários. Quanto mais escuro, mais tarefas; passe o mouse
+              para ver aprovação e US$.
+            </p>
+          </div>
+          <div class="panel">
+            <h2>Recordes</h2>
+            <div id="records" class="records"></div>
+            <p class="mini">
+              Considera só dias com dados; sessão = tarefas seguidas com menos de 30 min de pausa.
             </p>
           </div>
         </div>
@@ -502,6 +551,34 @@
           </p>
         </div>
         <div class="panel">
+          <h2>Tempo × valor de cada estudo aprovado</h2>
+          <div id="scatterChart"></div>
+          <p class="mini">
+            Cada ponto é um estudo (minutos × valor) na moeda escolhida acima; cor por pesquisador. As linhas
+            tracejadas marcam 10/h e 20/h: pontos acima delas pagam melhor pelo tempo.
+          </p>
+        </div>
+        <div class="insight-grid">
+          <div class="panel">
+            <h2>Duração das tarefas</h2>
+            <div id="durationHist"></div>
+            <p class="mini" id="durationNote"></p>
+          </div>
+          <div class="panel">
+            <h2>Tipos de estudo</h2>
+            <div id="studyTypes"></div>
+            <p class="mini">Agrupado pelo título, sem o sufixo "- Evaluation". Valor só de aprovados.</p>
+          </div>
+          <div class="panel">
+            <h2>Sessões de trabalho</h2>
+            <div id="sessions"></div>
+            <p class="mini">
+              Sessão = tarefas em sequência com menos de 30 min de pausa. "US$/h na sessão" inclui as pausas
+              curtas; "US$/h na tarefa" só o tempo dentro dos estudos.
+            </p>
+          </div>
+        </div>
+        <div class="panel">
           <h2>Comparação entre períodos</h2>
           <div class="chart-control">
             <select id="comparePeriod">
@@ -529,6 +606,27 @@
             saldo — não são renda nova. Pendentes ainda não contam como recebidos.
           </div>
         </details>
+        <div class="two">
+          <div class="panel">
+            <h2>Ganho no Prolific × recebido no PayPal <small>(acumulado)</small></h2>
+            <div class="chart-control">
+              <select id="cumCurrency">
+                <option value="USD">USD</option>
+                <option value="GBP">GBP</option>
+              </select>
+            </div>
+            <div id="cumChart"></div>
+            <p class="mini" id="cumNote"></p>
+          </div>
+          <div class="panel">
+            <h2>Taxa efetiva das conversões <small>(R$ por moeda)</small></h2>
+            <div id="rateTrend"></div>
+            <p class="mini">
+              BRL recebido ÷ moeda convertida em cada conversão concluída. Serve para ver se o câmbio que você
+              consegue está melhorando ou piorando.
+            </p>
+          </div>
+        </div>
         <div class="panel">
           <h2>Previsão de conversão para reais</h2>
           <div class="filters">

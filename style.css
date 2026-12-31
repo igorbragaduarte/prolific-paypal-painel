@@ -928,3 +928,119 @@ tr.empty td {
   text-align: center;
   padding: 18px;
 }
+
+/* ===== Gráficos adicionais ===== */
+.chart {
+  width: 100%;
+  max-width: 760px;
+  height: auto;
+  display: block;
+}
+.chart .grid {
+  stroke: var(--line);
+}
+.chart .axis {
+  fill: var(--muted);
+  font-size: 10px;
+}
+.chart .goal-line {
+  stroke: #e36c5a;
+  stroke-dasharray: 4 4;
+}
+.chart .goal-text {
+  fill: #e36c5a;
+}
+.chart .ref-line {
+  stroke: #9fb3c0;
+  stroke-dasharray: 4 4;
+}
+.chart .bar.hit {
+  fill: #2e9e5b;
+}
+.chart .bar.miss {
+  fill: var(--teal);
+}
+.weekhour {
+  display: grid;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.wh-row {
+  display: grid;
+  grid-template-columns: 32px repeat(24, 1fr);
+  gap: 2px;
+  align-items: center;
+}
+.wh-row span {
+  text-align: center;
+}
+.wh-row span:first-child {
+  text-align: left;
+}
+.wh-row i {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: #e6edf2;
+}
+.wh-row i.l1 {
+  background: #bfe3e6;
+}
+.wh-row i.l2 {
+  background: #7cc7cd;
+}
+.wh-row i.l3 {
+  background: #2f9ba5;
+}
+.wh-row i.l4 {
+  background: #087f8c;
+}
+html[data-theme='dark'] .wh-row i {
+  background: #223544;
+}
+html[data-theme='dark'] .wh-row i.l1 {
+  background: #1f5a60;
+}
+html[data-theme='dark'] .wh-row i.l2 {
+  background: #237a82;
+}
+html[data-theme='dark'] .wh-row i.l3 {
+  background: #2a9aa5;
+}
+html[data-theme='dark'] .wh-row i.l4 {
+  background: #4ec3cf;
+}
+.records {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.record {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.record span {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.record b {
+  font-size: 15px;
+}
+.record small {
+  color: var(--muted);
+}
+.session-list {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.session-list > div {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
