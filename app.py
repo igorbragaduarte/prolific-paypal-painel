@@ -18,6 +18,17 @@ def conn():
  return c
 def text_hash(text):return hashlib.sha256(text.replace('\r\n','\n').strip().encode('utf-8')).hexdigest()
 def amt(v):return float((v or '0').replace(',',''))
+def utc_local(s):
+ # O CSV do Prolific vem em UTC; guardamos em hora local (fuso do sistema) para os cortes por dia baterem com o relógio do usuário.
+ s=(s or '')[:19].replace(' ','T')
+ if not s:return ''
+ return datetime.datetime.fromisoformat(s).replace(tzinfo=datetime.timezone.utc).astimezone().replace(tzinfo=None).isoformat(timespec='seconds')
+def migrate_tz(c):
+ # Uma vez só: linhas antigas foram gravadas em UTC; converte para hora local e marca em goals.
+ if c.execute("SELECT 1 FROM goals WHERE name='studies_tz_local'").fetchone():return
+ for row in c.execute('SELECT key,started,completed FROM studies').fetchall():
+  c.execute('UPDATE studies SET started=?,completed=? WHERE key=?',(utc_local(row['started']),utc_local(row['completed']),row['key']))
+ c.execute("INSERT INTO goals VALUES ('studies_tz_local',1)")
 def st_key(title,start,researcher,extra=()):return hashlib.sha256('|'.join([title.strip(),start[:19],researcher.strip()]+([str(e).strip() for e in extra] if not start.strip() else [])).encode()).hexdigest()
 def pp_key(x):return hashlib.sha256('|'.join(x.get(k,'') for k in ['Date','Time','Type','Status','Currency','Amount','Transaction ID']).encode()).hexdigest()
 def import_studies(c,text):
@@ -29,7 +40,7 @@ def import_studies(c,text):
   key=st_key(x['Study'],x['Started At'],x['Published By'],(x['Completion Code'],x['Completed At'][:19],x['Reward'][1:]));old=c.execute('SELECT * FROM studies WHERE key=?',(key,)).fetchone()
   reward=x['Reward'];currency='GBP' if reward.startswith('£') else 'USD' if reward.startswith('$') else None
   if currency is None:raise ValueError('Moeda não reconhecida no CSV Prolific')
-  data=(key,x['Study'],x['Published By'],x['Started At'][:19].replace(' ','T'),x['Completed At'][:19].replace(' ','T'),x['Status'],currency,amt(reward[1:]),amt(x['Bonus'][1:]),x['Completion Code'])
+  data=(key,x['Study'],x['Published By'],utc_local(x['Started At']),utc_local(x['Completed At']),x['Status'],currency,amt(reward[1:]),amt(x['Bonus'][1:]),x['Completion Code'])
   if not old:new+=1
   elif any(old[k]!=v for k,v in zip(['title','researcher','started','completed','status','currency','reward','bonus','code'],data[1:])):updates+=1
   c.execute('INSERT INTO studies VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET title=excluded.title,researcher=excluded.researcher,started=excluded.started,completed=excluded.completed,status=excluded.status,currency=excluded.currency,reward=excluded.reward,bonus=excluded.bonus,code=excluded.code',data)
@@ -78,6 +89,7 @@ def latest_downloads(c):
   if all(found.values()):break
  return found
 def seed(c):
+ migrate_tz(c)
  # Históricos originais do usuário, copiados para a pasta do app; nenhuma rede externa.
  for name,fn in [('prolific.csv',import_studies),('paypal.csv',import_paypal)]:
   path=ROOT/name
