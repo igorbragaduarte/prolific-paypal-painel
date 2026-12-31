@@ -147,7 +147,7 @@ th,
 td {
   padding: 11px 12px;
   text-align: left;
-  border-bottom: 1px solid #e8eef2;
+  border-bottom: 1px solid var(--line);
 }
 th {
   position: sticky;
@@ -903,4 +903,28 @@ html[data-theme='dark'] .hour.best i {
 }
 .swatch-gold {
   background: var(--gold);
+}
+
+/* Logo no cabeçalho */
+.logo {
+  width: 22px;
+  height: 22px;
+  vertical-align: -4px;
+  margin-right: 8px;
+}
+/* Colunas de título longas */
+td.ellipsis {
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.t-studies td {
+  padding: 8px 10px;
+}
+/* Linha de tabela vazia (emptyRow em app.js) */
+tr.empty td {
+  color: var(--muted);
+  font-style: italic;
+  text-align: center;
+  padding: 18px;
 }

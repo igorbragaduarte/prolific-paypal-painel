@@ -35,6 +35,7 @@ const statusName = (s) =>
       'General Currency Conversion': 'Conversão de moeda',
       'User Initiated Withdrawal': 'Saque para banco',
     })[s] || s;
+const emptyRow = (cols, text) => `<tr class="empty"><td colspan="${cols}">${text}</td></tr>`;
 function cards(target, list) {
   $(target).innerHTML = list
     .map(
@@ -466,24 +467,24 @@ function renderAuditoria({screened, pending, minutes, applicableLots, screenMinu
     screened
       .map(
         (x) =>
-          `<tr><td>${date(x.started)}</td><td>${esc(x.researcher)}</td><td>${esc(x.title)}</td><td>${num(minutes(x))} min</td><td>${money(x.bonus, x.currency)}</td><td><span class="badge other">Incluído no total ganho</span></td></tr>`,
+          `<tr><td>${date(x.started)}</td><td>${esc(x.researcher)}</td><td class="ellipsis" title="${esc(x.title)}">${esc(x.title)}</td><td>${num(minutes(x))} min</td><td>${money(x.bonus, x.currency)}</td><td><span class="badge other">Incluído no total ganho</span></td></tr>`,
       )
-      .join('') || '<tr><td colspan="6">Sem triagens.</td></tr>';
+      .join('') || emptyRow(6, 'Nenhuma triagem no período.');
   let today = new Date();
   $('pendingRows').innerHTML =
     pending
       .map((x) => {
         let days = x.completed ? Math.max(0, Math.floor((today - new Date(x.completed)) / 86400000)) : null;
-        return `<tr><td>${date(x.completed || x.started)}</td><td>${esc(x.title)}</td><td>${esc(x.researcher)}</td><td>${money(x.reward, x.currency)}</td><td>${days === null ? 'Sem data' : days + ' dias'}</td><td><span class="badge ${days !== null && days >= 22 ? 'pending' : 'other'}">${days !== null && days >= 22 ? 'Revisar no Prolific' : 'Aguardando'}</span></td></tr>`;
+        return `<tr><td>${date(x.completed || x.started)}</td><td class="ellipsis" title="${esc(x.title)}">${esc(x.title)}</td><td>${esc(x.researcher)}</td><td>${money(x.reward, x.currency)}</td><td>${days === null ? 'Sem data' : days + ' dias'}</td><td><span class="badge ${days !== null && days >= 22 ? 'pending' : 'other'}">${days !== null && days >= 22 ? 'Revisar no Prolific' : 'Aguardando'}</span></td></tr>`;
       })
-      .join('') || '<tr><td colspan="6">Nenhum estudo pendente.</td></tr>';
+      .join('') || emptyRow(6, 'Nenhum estudo em análise.');
   $('lotRows').innerHTML =
     applicableLots
       .map(
         (x, i) =>
           `<tr class="clickable" data-lot="${i}"><td>${esc(x.day)}</td><td>${esc(x.currency)}</td><td>${money(x.amount, x.currency)}</td><td>${x.transactions}</td><td>${x.candidates}</td><td>${esc(x.status)} · clique para detalhes</td></tr>`,
       )
-      .join('') || '<tr><td colspan="6">Ainda não há créditos concluídos.</td></tr>';
+      .join('') || emptyRow(6, 'Ainda não há créditos concluídos.');
   $('lotRows')
     .querySelectorAll('[data-lot]')
     .forEach(
@@ -624,13 +625,14 @@ function renderEstudos({ss}) {
     $('studyTotals').innerHTML =
       `<tr><td colspan="5">Total: ${T.n} estudos (recompensa só de aprovados; bônus de aprovados e triagens)</td><td>${money(T.usd, 'USD')}<br>${money(T.gbp, 'GBP')}</td><td>${money(T.busd, 'USD')}<br>${money(T.bgbp, 'GBP')}</td><td>${num(T.mins / 60)} h${T.mins ? ' · ' + money(((T.usd + T.busd) * 60) / T.mins, 'USD') + '/h (USD ÷ todas as horas)' : ''}${T.noTime ? `<br><span class="mini">${T.noTime} sem hora de término</span>` : ''}</td></tr>`;
   }
-  $('studyRows').innerHTML = shown
-    .map((x) => {
-      let mins = x.completed ? Math.max(0, (new Date(x.completed) - new Date(x.started)) / 60000) : 0,
-        rate = mins && x.status === 'APPROVED' ? ((x.reward + x.bonus) * 60) / mins : 0;
-      return `<tr><td data-v="${x.started}">${date(x.started)}</td><td>${esc(x.title)}</td><td>${esc(x.researcher)}</td><td><span class="badge ${x.status === 'APPROVED' ? '' : x.status === 'AWAITING REVIEW' ? 'pending' : x.status === 'RETURNED' || x.status === 'REJECTED' || x.status === 'TIMED OUT' ? 'bad' : 'other'}">${esc(statusName(x.status))}</span></td><td>${esc(x.currency)}</td><td>${money(x.reward, x.currency)}</td><td>${money(x.bonus, x.currency)}</td><td data-v="${mins}">${mins ? num(mins) + ' min' : '<span class="mini">sem término</span>'}${rate ? ' · ' + money(rate, x.currency) + '/h' : ''}</td></tr>`;
-    })
-    .join('');
+  $('studyRows').innerHTML =
+    shown
+      .map((x) => {
+        let mins = x.completed ? Math.max(0, (new Date(x.completed) - new Date(x.started)) / 60000) : 0,
+          rate = mins && x.status === 'APPROVED' ? ((x.reward + x.bonus) * 60) / mins : 0;
+        return `<tr><td data-v="${x.started}">${date(x.started)}</td><td class="ellipsis" title="${esc(x.title)}">${esc(x.title)}</td><td>${esc(x.researcher)}</td><td><span class="badge ${x.status === 'APPROVED' ? '' : x.status === 'AWAITING REVIEW' ? 'pending' : x.status === 'RETURNED' || x.status === 'REJECTED' || x.status === 'TIMED OUT' ? 'bad' : 'other'}">${esc(statusName(x.status))}</span></td><td>${esc(x.currency)}</td><td>${money(x.reward, x.currency)}</td><td>${money(x.bonus, x.currency)}</td><td data-v="${mins}">${mins ? num(mins) + ' min' : '<span class="mini">sem término</span>'}${rate ? ' · ' + money(rate, x.currency) + '/h' : ''}</td></tr>`;
+      })
+      .join('') || emptyRow(8, 'Nenhum estudo com esses filtros.');
 }
 function renderPesquisadores({ss, rr}) {
   let rq = $('findResearch').value.toLowerCase(),
@@ -648,12 +650,13 @@ function renderPesquisadores({ss, rr}) {
     let fin = x.total - x.pending;
     return fin ? x.approved / fin : null;
   };
-  $('researchRows').innerHTML = rlist
-    .map((x) => {
-      let a = aprov(x);
-      return `<tr class="clickable${a !== null && a < 0.7 && x.total >= 3 ? ' lowrate' : ''}" data-research="${esc(x.name)}"><td><b>${esc(x.name)}</b></td><td>${x.total}</td><td>${x.approved}</td><td>${x.pending}</td><td>${x.screened}</td><td>${x.returned}</td><td data-v="${a ?? -1}">${a === null ? '—' : Math.round(a * 100) + '%'}</td><td>${money(x.gbp, 'GBP')}</td><td>${money(x.usd, 'USD')}</td><td data-v="${x.minutes}">${num(x.minutes / 60)} h</td></tr>`;
-    })
-    .join('');
+  $('researchRows').innerHTML =
+    rlist
+      .map((x) => {
+        let a = aprov(x);
+        return `<tr class="clickable${a !== null && a < 0.7 && x.total >= 3 ? ' lowrate' : ''}" data-research="${esc(x.name)}"><td><b>${esc(x.name)}</b></td><td>${x.total}</td><td>${x.approved}</td><td>${x.pending}</td><td>${x.screened}</td><td>${x.returned}</td><td data-v="${a ?? -1}">${a === null ? '—' : Math.round(a * 100) + '%'}</td><td>${money(x.gbp, 'GBP')}</td><td>${money(x.usd, 'USD')}</td><td data-v="${x.minutes}">${num(x.minutes / 60)} h</td></tr>`;
+      })
+      .join('') || emptyRow(10, 'Nenhum pesquisador com esses filtros.');
   {
     let T = rlist.reduce(
         (t, x) => {
@@ -705,20 +708,21 @@ function renderPaypal({pp}) {
           return `<tr><td>${date(x.dt)}</td><td>${esc(x.currency)}</td><td>${money(x.foreign, x.currency)}</td><td>${money(x.brl)}</td><td>${x.paypal_rate === null ? 'Não informado' : Number(x.paypal_rate).toFixed(6).replace('.', ',')}</td><td>${Number(x.rate).toFixed(6).replace('.', ',')}</td><td>${delta === null ? '—' : money(delta)}</td><td>${delta === null ? 'Sem taxa declarada' : small ? 'Compatível com arredondamento' : 'Conferir tarifa/lançamento'}</td></tr>`;
         })
         .join('')
-    : '<tr><td colspan="8">Nenhuma conversão completa pareada nessa moeda.</td></tr>';
+    : emptyRow(8, 'Nenhuma conversão concluída nessa moeda.');
   let q = $('findPaypal').value.toLowerCase();
   let status = $('paypalStatus').value;
-  $('paypalRows').innerHTML = pp
-    .filter(
-      (x) =>
-        (!status || x.status === status) &&
-        (!q || (x.type + ' ' + x.currency + ' ' + x.transaction_id).toLowerCase().includes(q)),
-    )
-    .map(
-      (x) =>
-        `<tr><td>${date(x.dt)}</td><td>${esc(typeName(x.type))}</td><td><span class="badge ${x.status === 'Pending' ? 'pending' : ''}">${esc(statusName(x.status))}</span></td><td>${esc(x.currency)}</td><td>${money(x.total, x.currency)}</td><td>${x.fx ? num(x.fx) : '—'}</td><td>${esc(x.transaction_id)}</td></tr>`,
-    )
-    .join('');
+  $('paypalRows').innerHTML =
+    pp
+      .filter(
+        (x) =>
+          (!status || x.status === status) &&
+          (!q || (x.type + ' ' + x.currency + ' ' + x.transaction_id).toLowerCase().includes(q)),
+      )
+      .map(
+        (x) =>
+          `<tr><td>${date(x.dt)}</td><td>${esc(typeName(x.type))}</td><td><span class="badge ${x.status === 'Pending' ? 'pending' : ''}">${esc(statusName(x.status))}</span></td><td>${esc(x.currency)}</td><td>${money(x.total, x.currency)}</td><td>${x.fx ? num(x.fx) : '—'}</td><td>${esc(x.transaction_id)}</td></tr>`,
+      )
+      .join('') || emptyRow(7, 'Nenhuma transação PayPal com esses filtros.');
 }
 function renderIr({m, tx}) {
   cards('taxCards', [
@@ -732,13 +736,14 @@ function renderIr({m, tx}) {
       ? 'Faltam cotações para ' + m.tax_missing + ' crédito(s). '
       : 'Todas as cotações dos créditos conhecidos estão preenchidas. ') +
     'A referência de 18/10 usa a taxa de 16/10 por ser domingo e precisa ser validada. Outras rendas e deduções não foram informadas; nenhum valor desta página deve ser tratado como DARF pronto.';
-  $('fiscalRows').innerHTML = (state.fiscal_usd || [])
-    .sort((a, b) => b.month.localeCompare(a.month))
-    .map(
-      (x) =>
-        `<tr><td>${esc(x.month)}</td><td>R$ ${Number(x.rate).toFixed(4).replace('.', ',')}</td><td>${esc(x.source)}</td></tr>`,
-    )
-    .join('');
+  $('fiscalRows').innerHTML =
+    (state.fiscal_usd || [])
+      .sort((a, b) => b.month.localeCompare(a.month))
+      .map(
+        (x) =>
+          `<tr><td>${esc(x.month)}</td><td>R$ ${Number(x.rate).toFixed(4).replace('.', ',')}</td><td>${esc(x.source)}</td></tr>`,
+      )
+      .join('') || emptyRow(3, 'Nenhum dólar fiscal cadastrado.');
   {
     let bym = {};
     for (let x of tx) {
@@ -757,14 +762,15 @@ function renderIr({m, tx}) {
           (o) =>
             `<tr><td>${esc(o.month)}</td><td>${o.n}</td><td>${o.usd ? usdFmt(o.usd) : '—'}</td><td>${o.gbp ? money(o.gbp, 'GBP') : '—'}</td><td><b>${money(o.brl)}</b>${o.missing ? ' (parcial)' : ''}</td><td>${o.missing || '—'}</td></tr>`,
         )
-        .join('') || '<tr><td colspan="6">Nenhum crédito PayPal importado.</td></tr>';
+        .join('') || emptyRow(6, 'Nenhum crédito PayPal importado.');
   }
-  $('taxRows').innerHTML = tx
-    .map(
-      (x) =>
-        `<tr><td>${esc(x.day)}</td><td>${esc(x.currency)}</td><td>${money(x.amount, x.currency)}</td><td>${x.gbpusd || '—'}</td><td>${x.brl_tax === null ? 'Pendente' : money(x.brl_tax)}</td><td>${x.usd_buy ? 'R$ ' + Number(x.usd_buy).toFixed(4).replace('.', ',') : 'Pendente'}</td><td>${x.currency === 'GBP' ? esc((state.fx || []).find((f) => f.day === x.day)?.source || 'Fonte não informada') : 'Receita Federal (USD/BRL)'}</td><td>${esc(x.fx_note || '')}</td></tr>`,
-    )
-    .join('');
+  $('taxRows').innerHTML =
+    tx
+      .map(
+        (x) =>
+          `<tr><td>${esc(x.day)}</td><td>${esc(x.currency)}</td><td>${money(x.amount, x.currency)}</td><td>${x.gbpusd || '—'}</td><td>${x.brl_tax === null ? 'Pendente' : money(x.brl_tax)}</td><td>${x.usd_buy ? 'R$ ' + Number(x.usd_buy).toFixed(4).replace('.', ',') : 'Pendente'}</td><td>${x.currency === 'GBP' ? esc((state.fx || []).find((f) => f.day === x.day)?.source || 'Fonte não informada') : 'Receita Federal (USD/BRL)'}</td><td>${esc(x.fx_note || '')}</td></tr>`,
+      )
+      .join('') || emptyRow(8, 'Nenhum crédito PayPal importado.');
 }
 function renderImportar() {
   $('importRows').innerHTML =
@@ -773,7 +779,7 @@ function renderImportar() {
         (x) =>
           `<tr><td>${esc(x.imported_at)}</td><td>${esc(x.source)}</td><td>${esc(x.filename)}</td><td>${x.rows}</td><td>${x.added}</td><td>${x.updated}</td><td>${x.skipped}</td></tr>`,
       )
-      .join('') || '<tr><td colspan="7">Nenhuma importação feita pelo app ainda.</td></tr>';
+      .join('') || emptyRow(7, 'Nenhuma importação feita pelo app ainda.');
 }
 const sectionRenderers = {
   visao: renderVisao,
@@ -1437,8 +1443,8 @@ const groups = {
     ['paypal', 'PayPal'],
     ['ir', 'IR estimado'],
   ],
-  relatorios: [['relatorios', 'Exportar']],
-  importar: [['importar', 'Enviar CSV']],
+  relatorios: [['relatorios', 'Relatório mensal']],
+  importar: [['importar', 'Importar CSV']],
 };
 let lastTab = {};
 function activateTab(tab, scroll = true) {

@@ -10,7 +10,7 @@
   <body>
     <header>
       <div>
-        <strong>◈ Prolific / PayPal</strong><br /><small
+        <strong><img src="/icone.svg" alt="" class="logo" />Prolific / PayPal</strong><br /><small
           >Controle pessoal · dados guardados neste computador</small
         >
       </div>
@@ -134,8 +134,16 @@
         </details>
       </section>
       <section id="estudos" class="section">
-        <h1>Estudos</h1>
+        <h1>Participações</h1>
         <p class="sub">O mesmo estudo é atualizado quando muda de situação; não vira uma linha duplicada.</p>
+        <details class="warning compact">
+          <summary>ⓘ Como ler esta tela</summary>
+          <div>
+            Clique nos cabeçalhos para ordenar. Recompensa conta só para aprovados; bônus conta para aprovados
+            e triagens. "Tempo / ganho por hora" usa início e conclusão do próprio Prolific. Os filtros do
+            topo (período, moeda, pesquisador) valem aqui.
+          </div>
+        </details>
         <div class="panel">
           <div class="filters">
             <input id="findStudy" placeholder="Buscar estudo ou pesquisador" /><select id="studyStatus">
@@ -147,7 +155,7 @@
             </select>
           </div>
           <div class="tablewrap">
-            <table>
+            <table class="t-studies">
               <thead>
                 <tr>
                   <th>Início</th>
@@ -169,6 +177,13 @@
       <section id="pesquisadores" class="section">
         <h1>Pesquisadores</h1>
         <p class="sub">Compare quem oferece estudos e o retorno pelo tempo realmente gasto.</p>
+        <details class="warning compact">
+          <summary>ⓘ Como ler esta tela</summary>
+          <div>
+            Aproveitamento = aprovados ÷ (participações − em análise). Linhas em vermelho têm aproveitamento
+            abaixo de 70% com 3 ou mais participações. Clique no nome para ver o detalhe.
+          </div>
+        </details>
         <div class="panel">
           <div class="filters">
             <input id="findResearch" placeholder="Buscar pesquisador" /><select id="researchSort">
@@ -203,7 +218,7 @@
         </div>
       </section>
       <section id="auditoria" class="section">
-        <h1>Auditoria de estudos e créditos</h1>
+        <h1>Auditoria</h1>
         <p class="sub">
           Triagens, estudos pendentes e conciliação tentativa por lote. Não confunda indícios com comprovantes
           de pagamento.
@@ -285,7 +300,7 @@
         </div>
       </section>
       <section id="diario" class="section">
-        <h1>Metas e histórico diário</h1>
+        <h1>Metas e histórico</h1>
         <p class="sub">
           Defina as metas, veja o calendário de atividade, os melhores horários e os últimos 14 dias. Usa os
           filtros de moeda e pesquisador do topo, mas ignora o período (sempre calendário atual).
@@ -419,7 +434,7 @@
         </div>
       </section>
       <section id="atencao" class="section">
-        <h1>Precisa de atenção</h1>
+        <h1>Atenção</h1>
         <p class="sub">
           Uma fila prática de itens a verificar, não uma lista de pagamentos comprovadamente devidos. O número
           no menu conta só os dois primeiros (que pedem ação); os demais são informativos.
@@ -427,7 +442,7 @@
         <div id="attentionList"></div>
       </section>
       <section id="eficiencia" class="section">
-        <h1>Eficiência do seu tempo</h1>
+        <h1>Eficiência</h1>
         <p class="sub">
           Total ganho (estudos aprovados + bônus de triagens) dividido por todo o tempo registrado na mesma
           moeda.
@@ -507,6 +522,13 @@
           O extrato completo é preservado: créditos, linhas pendentes, conversões e saques. Se filtrar por GBP
           ou USD no topo, movimentos em BRL deixam de aparecer nesta lista.
         </p>
+        <details class="warning compact">
+          <summary>ⓘ Como ler esta tela</summary>
+          <div>
+            Créditos "Mass Pay Payment" são o dinheiro do Prolific chegando. Conversão e saque movem o mesmo
+            saldo — não são renda nova. Pendentes ainda não contam como recebidos.
+          </div>
+        </details>
         <div class="panel">
           <h2>Previsão de conversão para reais</h2>
           <div class="filters">
@@ -580,8 +602,16 @@
         </div>
       </section>
       <section id="ir" class="section">
-        <h1>Recebimentos e IR</h1>
+        <h1>IR estimado</h1>
         <p class="sub">Base de conferência por crédito PayPal concluído — não por saque.</p>
+        <details class="warning compact">
+          <summary>ⓘ Como ler esta tela</summary>
+          <div>
+            Tudo aqui é estimativa para conferência, nunca o imposto devido nem DARF. A base são os créditos
+            PayPal concluídos, convertidos pelo dólar compra fiscal do mês (Receita) e, para libras, pela
+            cotação GBP→USD do dia.
+          </div>
+        </details>
         <div class="warning">
           <b>Não é um DARF.</b> Para GBP, usamos referências do Bank of England, que não são taxas oficiais. O
           crédito de 18/10/2026 caiu num domingo: a taxa de 16/10 é uma hipótese a validar. As taxas USD
@@ -722,7 +752,7 @@
         </div>
       </section>
       <section id="relatorios" class="section">
-        <h1>Relatório mensal exportável</h1>
+        <h1>Relatório mensal</h1>
         <p class="sub">
           Um resumo auditável de estudos, horas, créditos PayPal, conversões, saques e referências de câmbio.
         </p>
@@ -762,11 +792,19 @@
         </details>
       </section>
       <section id="importar" class="section">
-        <h1>Importar relatórios</h1>
+        <h1>Importar CSV</h1>
         <p class="sub">
           Envie os arquivos CSV diretamente aqui. Você pode enviar exportações completas repetidas vezes sem
           duplicar registros.
         </p>
+        <details class="warning compact">
+          <summary>ⓘ Como ler esta tela</summary>
+          <div>
+            Reimportar o mesmo arquivo nunca duplica nem apaga; um arquivo idêntico a um já importado é
+            ignorado. Antes de cada importação é feita uma cópia do banco em backups/ (ficam as 10 mais
+            recentes).
+          </div>
+        </details>
         <div class="panel">
           <h2>Importar da pasta Downloads</h2>
           <p class="mini">
