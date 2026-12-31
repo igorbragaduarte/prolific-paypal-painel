@@ -1,12 +1,835 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prolific + PayPal</title><link rel="stylesheet" href="/style.css"><link rel="icon" href="/icone.svg" type="image/svg+xml"></head><body><header><div><strong>◈ Prolific / PayPal</strong><br><small>Controle pessoal · dados guardados neste computador</small></div><nav id="nav"><button class="active" data-group="painel">Painel <span id="attentionCount" class="nav-count"></span></button><button data-group="estudos">Estudos</button><button data-group="financeiro">Financeiro</button><button data-group="relatorios">Relatórios</button><button data-group="importar">Importar</button></nav><button id="themeToggle" type="button" title="Alternar tema claro/escuro">◐ Tema</button></header><main><div class="panel" id="globalBar"><div class="filters"><label>Período<br><select id="globalPeriod"><option value="all">Todo o histórico</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="custom">Personalizado</option></select></label><label>Início<br><input type="date" id="dateStart" disabled></label><label>Fim<br><input type="date" id="dateEnd" disabled></label><label>Moeda<br><select id="globalCurrency"><option value="">GBP e USD</option><option>GBP</option><option>USD</option></select></label><label>Pesquisador<br><select id="globalResearcher"><option value="">Todos</option></select></label><button class="btn" id="clearGlobal" style="align-self:end">Limpar</button></div><p class="mini">Filtros de estudo: período pela data de início, moeda e pesquisador. PayPal: período e moeda, sem filtro de pesquisador. IR e histórico de importações mostram o registro integral por segurança.</p></div>
-<div id="subnav" class="subnav" aria-label="Seções do painel"></div><section id="visao" class="section active"><h1>Hoje</h1><p class="sub">Metas, ritmo do dia, da semana e do mês, e o resumo geral dos seus dados. Ganhos do Prolific incluem estudos aprovados e bônus de triagens; créditos, conversões e saques PayPal ficam separados.</p><div id="goalBanner" class="goal-banner"></div><div id="ratesNotice"></div><div class="streak" id="streakRow"></div><div class="section-label">Resumo geral (respeita o período selecionado no topo)</div><div id="cards" class="grid"></div><div class="metric-row" id="quickInsights"></div><div class="two"><div class="panel"><h2>Evolução dos ganhos</h2><select id="chartPeriod"><option value="month">Por mês</option><option value="week">Por semana</option></select><div class="legend"><span><i style="background:#087f8c"></i>GBP aprovadas</span><span><i style="background:#f2b84b"></i>USD aprovadas</span></div><div id="monthChart" class="graph"></div></div><div class="panel"><h2>Tempo e produtividade</h2><div id="timeChart" class="graph"></div><p class="mini">Horas em estudos aprovados, por semana ou mês de início, conforme a seleção ao lado. Ganhos em GBP e USD permanecem separados.</p></div></div><div class="insight-grid"><div class="panel"><h2>Funil de participação</h2><p class="mini">Situação atual das submissões; uma triagem ou devolução não é aprovação.</p><div id="statusChart"></div></div><div class="panel"><h2>Quando você participa</h2><div class="chart-control"><label class="mini" for="weekdayMode">Comparar:</label><select id="weekdayMode"><option value="count">Estudos aprovados</option><option value="minutes">Horas aprovadas</option><option value="gbp">Ganhos GBP</option><option value="usd">Ganhos USD</option></select></div><div id="weekdayChart"></div><p class="mini">Por dia da semana de início. Uma amostra pequena pode não representar sua disponibilidade futura.</p></div></div><div class="two"><div class="panel"><h2>Pesquisadores com mais aprovações</h2><div id="topResearchers"></div></div><div class="panel"><h2>Conciliação de valores</h2><div id="cash"></div></div></div><div class="panel"><h2>Leitura rápida</h2><div id="readout"></div></div><details class="warning compact"><summary>ⓘ Como ler esta tela</summary><div>Ganhos por estudos aprovados e créditos no PayPal podem ocorrer em datas diferentes. A diferença entre eles não é automaticamente dinheiro perdido. Créditos <b>Pending</b> não são contados como recebidos.</div></details></section>
-<section id="estudos" class="section"><h1>Estudos</h1><p class="sub">O mesmo estudo é atualizado quando muda de situação; não vira uma linha duplicada.</p><div class="panel"><div class="filters"><input id="findStudy" placeholder="Buscar estudo ou pesquisador"><select id="studyStatus"><option value="">Todas as situações</option><option value="APPROVED">Aprovados</option><option value="AWAITING REVIEW">Aguardando análise</option><option value="SCREENED OUT">Triagens</option><option value="RETURNED">Devolvidos</option></select></div><div class="tablewrap"><table><thead><tr><th>Início</th><th>Estudo</th><th>Pesquisador</th><th>Situação</th><th>Moeda</th><th>Recompensa</th><th>Bônus</th><th>Tempo / ganho por hora</th></tr></thead><tbody id="studyRows"></tbody><tfoot id="studyTotals"></tfoot></table></div></div></section>
-<section id="pesquisadores" class="section"><h1>Pesquisadores</h1><p class="sub">Compare quem oferece estudos e o retorno pelo tempo realmente gasto.</p><div class="panel"><div class="filters"><input id="findResearch" placeholder="Buscar pesquisador"><select id="researchSort"><option value="approved">Mais aprovações</option><option value="gbph">Maior GBP/h</option><option value="usdh">Maior USD/h</option><option value="total">Mais participações</option></select></div><p class="mini">Ganhos/hora são separados por moeda; clique no pesquisador para ver os detalhes.</p><div id="researchDetail"></div><div class="tablewrap"><table><thead><tr><th>Pesquisador</th><th>Participações</th><th>Aprovados</th><th>Pendentes</th><th>Triagens</th><th>Devolvidos</th><th title="Aprovados ÷ participações finalizadas (sem os pendentes)">Aproveitamento</th><th>GBP</th><th>USD</th><th>Horas aprovadas</th></tr></thead><tbody id="researchRows"></tbody><tfoot id="researchTotals"></tfoot></table></div></div></section>
-<section id="auditoria" class="section"><h1>Auditoria de estudos e créditos</h1><p class="sub">Triagens, estudos pendentes e conciliação tentativa por lote. Não confunda indícios com comprovantes de pagamento.</p><div id="auditCards" class="grid"></div><div class="panel"><h2>1 · Triagens e tempo investido</h2><p class="mini">O bônus informado nas triagens entra no total ganho, pois a soma reconcilia com o total exibido pelo Prolific. A recompensa anunciada do estudo completo NÃO entra. O PayPal não identifica individualmente qual triagem foi paga; confira se houver divergência futura.</p><div class="tablewrap"><table><thead><tr><th>Data</th><th>Pesquisador</th><th>Estudo</th><th>Tempo</th><th>Bônus de triagem</th><th>Tratamento</th></tr></thead><tbody id="screenRows"></tbody></table></div></div><div class="panel"><h2>2 · Estudos aguardando análise</h2><p class="mini">Idade contada desde a conclusão, conforme a data do seu navegador. Prolific normalmente dá até 22 dias para revisão; o alerta não confirma atraso nem substitui consultar a situação atual na plataforma.</p><div class="tablewrap"><table><thead><tr><th>Concluído em</th><th>Estudo</th><th>Pesquisador</th><th>Valor anunciado</th><th>Dias esperando</th><th>Situação</th></tr></thead><tbody id="pendingRows"></tbody></table></div></div><div class="panel"><h2>3 · Conciliação por lotes PayPal</h2><details class="warning compact"><summary>ⓘ Como ler esta tela</summary><div>Busca combinações de estudos aprovados na mesma moeda e iniciados até 30 dias antes do crédito. O CSV Prolific não informa a data de aprovação nem qual estudo compõe um pagamento agregado. <b>Uma combinação de valores NÃO comprova vínculo</b>; ausência de combinação NÃO significa falta de pagamento.</div></details><div class="tablewrap"><table><thead><tr><th>Crédito PayPal</th><th>Moeda</th><th>Valor</th><th>Transações</th><th>Estudos candidatos</th><th>Resultado</th></tr></thead><tbody id="lotRows"></tbody></table></div><div id="lotDetail" class="detail" style="display:none"></div></div></section>
-<section id="diario" class="section"><h1>Metas e histórico diário</h1><p class="sub">Defina as metas, veja o calendário de atividade, os melhores horários e os últimos 14 dias. Usa os filtros de moeda e pesquisador do topo, mas ignora o período (sempre calendário atual).</p><details class="warning compact"><summary>ⓘ Como ler esta tela</summary><div>“Concluídas” = estudos aprovados + aguardando análise (trabalho entregue). Triagens e devoluções não contam. Valores em USD/GBP só incluem aprovados e bônus de triagem; o que está em análise aparece como “a confirmar”.</div></details><div class="panel"><h2>Metas</h2><p class="mini">Deixe em branco para não acompanhar uma meta. Tarefas = concluídas; valor em USD (ganhos em GBP são mostrados à parte). “Dias de trabalho” é quantos dias por semana você pretende trabalhar (quaisquer dias — folgas não quebram sequência); define o ritmo por dia útil, as sequências por semana/mês e a sugestão de subir a meta.</p><div class="goal-form"><label>Dias de trabalho por semana<input id="goalWorkDays" type="number" min="1" max="7" step="1" placeholder="ex.: 5"></label><label>Tarefas por dia<input id="goalDailyTasks" type="number" min="0" step="1" placeholder="ex.: 8"></label><label>USD por dia<input id="goalDailyUsd" type="number" min="0" step="0.5" placeholder="ex.: 40"></label><label>Tarefas por semana<input id="goalWeeklyTasks" type="number" min="0" step="1" placeholder="ex.: 40"></label><label>USD por semana<input id="goalWeeklyUsd" type="number" min="0" step="1" placeholder="ex.: 200"></label><label>Tarefas por mês<input id="goalMonthlyTasks" type="number" min="0" step="1" placeholder="ex.: 150"></label><label>USD por mês<input id="goalMonthlyUsd" type="number" min="0" step="1" placeholder="ex.: 800"></label></div><button class="btn" id="saveGoals">Salvar metas</button> <span class="mini" id="goalsMessage"></span></div><div class="two"><div class="panel"><h2>Calendário de atividade <small>(últimas 20 semanas)</small></h2><div id="heatmap" class="heat"></div><div class="heat-legend">Menos <i style="background:#e6edf2"></i><i style="background:#bfe3e6"></i><i style="background:#7cc7cd"></i><i style="background:#2f9ba5"></i><i style="background:#087f8c"></i> Mais · passe o mouse para detalhes · linhas: segunda a domingo</div></div><div class="panel"><h2>Melhores horários para pegar tarefas</h2><p class="mini">Estudo: <select id="hourStudy"><option value="AI Images">AI Images - Evaluation</option><option value="AI Videos">AI Videos - Evaluation</option><option value="AI ">Qualquer "AI … - Evaluation"</option><option value="">Todos os estudos</option></select></p><div id="hourChart"></div><p class="mini">Por hora de início: quantidade concluída e taxa de aprovação entre estudos finalizados (aprovados, triagens e devoluções). Hora local do navegador.</p></div></div><div class="panel"><h2>Últimos 14 dias</h2><div class="tablewrap"><table><thead><tr><th>Dia</th><th>Iniciados</th><th>Concluídos</th><th>Aprovados</th><th>Em análise</th><th>Triagens</th><th>Devolvidos</th><th>USD</th><th>GBP</th><th>Horas</th><th>USD/h</th><th>Meta diária</th></tr></thead><tbody id="dailyRows"></tbody><tfoot id="dailyTotals"></tfoot></table></div></div><div class="panel"><h2>Em análise há mais de 14 dias</h2><div id="agingPending"></div><p class="mini">O Prolific dá ao pesquisador até 21 dias para aprovar. Depois disso, a aprovação costuma ser automática; vale conferir no site.</p></div></section><section id="atencao" class="section"><h1>Precisa de atenção</h1><p class="sub">Uma fila prática de itens a verificar, não uma lista de pagamentos comprovadamente devidos. O número no menu conta só os dois primeiros (que pedem ação); os demais são informativos.</p><div id="attentionList"></div></section>
-<section id="eficiencia" class="section"><h1>Eficiência do seu tempo</h1><p class="sub">Total ganho (estudos aprovados + bônus de triagens) dividido por todo o tempo registrado na mesma moeda.</p><details class="warning compact"><summary>ⓘ Como ler esta tela</summary><div>O cálculo não inclui o tempo de espera por novos estudos. Estudos pendentes contam como tempo, mas não como pagamento confirmado; a taxa pode subir quando forem aprovados. GBP e USD nunca são somados.</div></details><div id="effCards" class="grid"></div><div class="insight-grid"><div class="panel"><h2>Distribuição dos aprovados por ganho/hora</h2><div class="chart-control"><label class="mini" for="effCurrency">Moeda:</label><select id="effCurrency"><option value="GBP">GBP</option><option value="USD">USD</option></select></div><div id="effDistribution"></div><p class="mini">Somente estudos aprovados com início e fim. Faixas representam seu ganho/hora individual, não a regra de mediana do Prolific.</p></div><div class="panel"><h2>Melhores e piores estudos aprovados</h2><div id="effExtremes"></div></div></div><div class="panel"><h2>Pesquisadores: pagamento × tempo investido</h2><div class="tablewrap"><table><thead><tr><th>Pesquisador</th><th>Estudos</th><th>Tempo total</th><th>Tempo em triagens</th><th>Ganhos GBP*</th><th>GBP/h de participação</th><th>Ganhos USD*</th><th>USD/h de participação</th></tr></thead><tbody id="effResearchRows"></tbody></table></div><p class="mini">Cada taxa usa o total ganho (aprovados + bônus de triagens) e TODO o tempo registrado na respectiva moeda. Pagamentos pendentes ainda não entram no numerador.</p></div><div class="panel"><h2>Comparação entre períodos</h2><div class="chart-control"><select id="comparePeriod"><option value="week">Esta semana × anterior</option><option value="month">Este mês × anterior</option></select></div><div id="effComparison"></div><p class="mini">Intervalos de calendário conforme a data local do navegador; o período atual pode estar incompleto. Ganhos são agrupados pela data de início dos estudos, não pela data do crédito PayPal.</p></div></section>
-<section id="paypal" class="section"><h1>Extrato PayPal</h1><p class="sub">O extrato completo é preservado: créditos, linhas pendentes, conversões e saques. Se filtrar por GBP ou USD no topo, movimentos em BRL deixam de aparecer nesta lista.</p><div class="panel"><h2>Previsão de conversão para reais — caixa</h2><div class="filters"><label>Valor a converter<br><input type="number" min="0" step="0.01" id="forecastAmount" value="10"></label><label>Moeda<br><select id="forecastCurrency"><option value="GBP">GBP</option><option value="USD">USD</option></select></label></div><div id="forecastResult"></div><p class="mini">Previsão baseada em até 5 conversões concluídas. Abaixo, cada operação compara a taxa informada no extrato com BRL recebido ÷ moeda estrangeira. Diferença pequena pode vir do arredondamento em centavos; não permite deduzir a margem do PayPal nem substitui a cotação fiscal.</p><h2>Taxas das conversões realizadas</h2><div class="tablewrap"><table><thead><tr><th>Data</th><th>Moeda usada</th><th>Valor usado</th><th>BRL recebido</th><th>Exchange Rate do PayPal</th><th>Taxa efetiva calculada</th><th>Diferença no BRL*</th><th>Leitura</th></tr></thead><tbody id="conversionRows"></tbody></table></div><p class="mini">* BRL recebido − (valor na moeda × Exchange Rate). Isto é a diferença entre os registros daquela conversão, <b>não</b> a tarifa do PayPal. O valor em BRL está arredondado a centavos.</p></div><div class="panel"><div class="filters"><input id="findPaypal" placeholder="Buscar transação ou moeda"><select id="paypalStatus"><option value="">Todas as situações</option><option value="Completed">Concluídos</option><option value="Pending">Pendentes</option></select></div><div class="tablewrap"><table><thead><tr><th>Data/hora</th><th>Tipo</th><th>Situação</th><th>Moeda</th><th>Total</th><th>Cotação PayPal</th><th>ID transação</th></tr></thead><tbody id="paypalRows"></tbody></table></div></div></section>
-<section id="ir" class="section"><h1>Recebimentos e IR</h1><p class="sub">Base de conferência por crédito PayPal concluído — não por saque.</p><div class="warning"><b>Não é um DARF.</b> Para GBP, usamos referências do Bank of England, que não são taxas oficiais. O crédito de 18/10/2026 caiu num domingo: a taxa de 16/10 é uma hipótese a validar. As taxas USD compra já publicadas de 2026 ficam registradas com fonte da Receita; meses sem taxa fiscal ficam pendentes. Outras rendas, deduções e data efetiva de disponibilidade precisam de conferência.</div><div class="panel" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px"><div style="flex:1;min-width:260px"><h2 style="margin:0 0 4px">Cotações oficiais pendentes</h2><p class="mini" style="margin:0">Busca na API pública do Banco Central (PTAX) o dólar compra fiscal dos meses com crédito e o GBP→USD dos dias de crédito em libra. Só preenche o que está faltando; nada que você já cadastrou é alterado. É a única função do app que acessa a internet, e só quando você clica.</p></div><button class="btn" id="fetchRates">Buscar cotações oficiais (Banco Central)</button><span class="mini" id="fetchRatesMsg" style="flex-basis:100%"></span></div><div id="taxCards" class="grid"></div><div class="panel"><h2>Conferência antes do Carnê-Leão</h2><div id="taxValidation" class="warning"></div><p class="mini">A soma em BRL abaixo é uma aproximação dos rendimentos, NÃO o imposto devido. Outras rendas e deduções não são importadas; para outro mês é preciso cadastrar também o dólar compra fiscal. Fonte e observação de cada referência GBP/USD aparecem na tabela.</p></div><div class="panel"><h2>Rendimento estimado por mês <small>(base do Carnê-Leão)</small></h2><p class="mini">Soma dos créditos PayPal concluídos por mês de recebimento, convertidos pelas referências da tabela abaixo. É o número a comparar com a tabela progressiva mensal da Receita — não é imposto devido nem DARF.</p><div class="tablewrap"><table><thead><tr><th>Mês</th><th>Créditos</th><th>USD</th><th>GBP</th><th>R$ estimado</th><th>Sem cotação</th></tr></thead><tbody id="taxMonthRows"></tbody></table></div></div><div class="panel"><h2>Créditos usados na estimativa</h2><div class="tablewrap"><table><thead><tr><th>Crédito</th><th>Moeda</th><th>Valor original</th><th>GBP→USD referência</th><th>Valor fiscal aproximado R$</th><th>USD compra fiscal</th><th>Fonte</th><th>Atenção</th></tr></thead><tbody id="taxRows"></tbody></table></div><p class="mini">Fonte de GBP/USD: <a href="https://www.bankofengland.co.uk/boeapps/database/Rates.asp" target="_blank">Bank of England</a>. USD/BRL fiscal: <a href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/conversao/2026" target="_blank">Receita Federal</a>. Meses sem USD compra fiscal ficam pendentes; GBP também precisa de referência da data do crédito.</p></div><div class="panel"><h2>Dólar compra fiscal por mês</h2><div class="tablewrap"><table><thead><tr><th>Mês do recebimento</th><th>USD compra (R$)</th><th>Fonte registrada</th></tr></thead><tbody id="fiscalRows"></tbody></table></div><p class="mini">Taxas publicadas pela Receita para 2026 foram cadastradas sem usar a cotação do PayPal. Meses ainda não publicados NÃO são preenchidos por previsão. Confirme no <a href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/conversao/2026" target="_blank">site da Receita</a>.</p><div class="filters"><label>Mês<br><input type="month" id="fiscalMonth"></label><label>USD compra<br><input type="number" step="0.0001" id="fiscalRate" placeholder="Ex.: 5,1484"></label><label>Fonte verificada<br><input id="fiscalSource" placeholder="URL ou documento da Receita"></label><button class="btn" id="saveFiscal" style="align-self:end">Salvar taxa verificada</button></div></div><div class="panel"><h2>Adicionar cotação GBP→USD</h2><div class="filters"><input type="date" id="fxDate"><input type="number" step="0.0001" id="fxRate" placeholder="USD por GBP"><input id="fxSource" placeholder="Fonte da taxa"><button class="btn" id="saveFx">Salvar taxa</button></div><p class="mini">Confira a fonte e a regra aplicável; taxas inseridas por você não são automaticamente homologadas pela Receita.</p></div></section>
-<section id="relatorios" class="section"><h1>Relatório mensal exportável</h1><p class="sub">Um resumo auditável de estudos, horas, créditos PayPal, conversões, saques e referências de câmbio.</p><div class="panel"><h2>Escolha o mês</h2><div class="filters"><input type="month" id="reportMonth"><button class="btn" id="reportCsv">Baixar CSV</button><button class="btn" id="reportPdf">Abrir para imprimir / salvar em PDF</button></div><p class="mini">O relatório usa o mês inteiro do banco de dados, independentemente dos filtros globais. Ao abrir a versão para impressão, clique em “Imprimir / Salvar em PDF” e escolha “Salvar como PDF” no navegador. Não é declaração fiscal ou DARF.</p></div><div class="panel"><h2>O que entra no arquivo?</h2><div class="insight-grid"><p>✓ Estudos por <b>data de início</b>, status, pesquisador, tempo e valor aprovado separado por moeda.<br>✓ PayPal por <b>data da transação</b>, mantendo crédito, conversão e saque como eventos distintos.</p><p>✓ Créditos e referências de câmbio com fonte e hipóteses visíveis.<br>✓ Avisos sobre valores que <b>não devem ser somados</b> ou tratados como imposto devido.</p></div></div><details class="warning compact"><summary>ⓘ Como ler esta tela</summary><div>O relatório pode conter títulos de estudos e IDs de transação PayPal. Guarde o PDF/CSV em local privado. Se o PayPal e o Prolific registraram um valor em meses diferentes, não haverá igualdade automática entre os totais do mesmo mês.</div></details></section>
-<section id="importar" class="section"><h1>Importar relatórios</h1><p class="sub">Envie os arquivos CSV diretamente aqui. Você pode enviar exportações completas repetidas vezes sem duplicar registros.</p><div class="panel"><h2>Importar da pasta Downloads com um clique</h2><p class="mini">O app procura em <code>~/Downloads</code> o arquivo mais recente de cada tipo (pelo cabeçalho, não pelo nome). Antes de qualquer importação é feita uma cópia do banco em <code>backups/</code> (mantém as 10 últimas).</p><div class="import-latest" id="latestFiles">Procurando arquivos...</div><span class="mini" id="latestMsg"></span></div><div class="two"><div class="panel"><h2>Histórico Prolific</h2><div class="drop"><b>my_prolific_submission_history.csv</b><input type="file" id="prolificFile" accept=".csv,.CSV,text/csv"></div><p class="mini">Identifica uma submissão por título, pesquisador e início. Se ela mudar de Pending para Approved, atualiza a mesma linha.</p></div><div class="panel"><h2>Extrato PayPal</h2><div class="drop"><b>Download.CSV</b><input type="file" id="paypalFile" accept=".csv,.CSV,text/csv"></div><p class="mini">Cada lançamento é identificado por data, hora, tipo, situação, moeda, valor e ID. Um arquivo só com cabeçalho não apaga seus dados.</p></div></div><div class="panel"><h2>Histórico de importações</h2><div class="tablewrap"><table><thead><tr><th>Quando</th><th>Fonte</th><th>Arquivo</th><th>Linhas</th><th>Novas</th><th>Atualizadas</th><th>Ignoradas</th></tr></thead><tbody id="importRows"></tbody></table></div><p class="mini">Importações feitas antes deste patch não constam no histórico, mas seus dados foram preservados.</p></div><div id="importMessage" class="warning">Os dados ficam em <code>dados.sqlite3</code> na pasta deste aplicativo. Um backup automático é salvo em <code>backups/</code> antes de cada importação (10 mais recentes).</div></section>
-</main><script src="/app.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Prolific + PayPal</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="icon" href="/icone.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <strong>◈ Prolific / PayPal</strong><br /><small
+          >Controle pessoal · dados guardados neste computador</small
+        >
+      </div>
+      <nav id="nav">
+        <button class="active" data-group="painel">
+          Painel <span id="attentionCount" class="nav-count"></span></button
+        ><button data-group="estudos">Estudos</button><button data-group="financeiro">Financeiro</button
+        ><button data-group="relatorios">Relatórios</button><button data-group="importar">Importar</button>
+      </nav>
+      <button id="themeToggle" type="button" title="Alternar tema claro/escuro">◐ Tema</button>
+    </header>
+    <main>
+      <div class="panel" id="globalBar">
+        <div class="filters">
+          <label
+            >Período<br /><select id="globalPeriod">
+              <option value="all">Todo o histórico</option>
+              <option value="7">Últimos 7 dias</option>
+              <option value="30">Últimos 30 dias</option>
+              <option value="custom">Personalizado</option>
+            </select></label
+          ><label>Início<br /><input type="date" id="dateStart" disabled /></label
+          ><label>Fim<br /><input type="date" id="dateEnd" disabled /></label
+          ><label
+            >Moeda<br /><select id="globalCurrency">
+              <option value="">GBP e USD</option>
+              <option>GBP</option>
+              <option>USD</option>
+            </select></label
+          ><label
+            >Pesquisador<br /><select id="globalResearcher">
+              <option value="">Todos</option>
+            </select></label
+          ><button class="btn" id="clearGlobal" style="align-self: end">Limpar</button>
+        </div>
+        <p class="mini">
+          Filtros de estudo: período pela data de início, moeda e pesquisador. PayPal: período e moeda, sem
+          filtro de pesquisador. IR e histórico de importações mostram o registro integral por segurança.
+        </p>
+      </div>
+      <div id="subnav" class="subnav" aria-label="Seções do painel"></div>
+      <section id="visao" class="section active">
+        <h1>Hoje</h1>
+        <p class="sub">
+          Metas, ritmo do dia, da semana e do mês, e o resumo geral dos seus dados. Ganhos do Prolific incluem
+          estudos aprovados e bônus de triagens; créditos, conversões e saques PayPal ficam separados.
+        </p>
+        <div id="goalBanner" class="goal-banner"></div>
+        <div id="ratesNotice"></div>
+        <div class="streak" id="streakRow"></div>
+        <div class="section-label">Resumo geral (respeita o período selecionado no topo)</div>
+        <div id="cards" class="grid"></div>
+        <div class="metric-row" id="quickInsights"></div>
+        <div class="two">
+          <div class="panel">
+            <h2>Evolução dos ganhos</h2>
+            <select id="chartPeriod">
+              <option value="month">Por mês</option>
+              <option value="week">Por semana</option>
+            </select>
+            <div class="legend">
+              <span><i style="background: #087f8c"></i>GBP aprovadas</span
+              ><span><i style="background: #f2b84b"></i>USD aprovadas</span>
+            </div>
+            <div id="monthChart" class="graph"></div>
+          </div>
+          <div class="panel">
+            <h2>Tempo e produtividade</h2>
+            <div id="timeChart" class="graph"></div>
+            <p class="mini">
+              Horas em estudos aprovados, por semana ou mês de início, conforme a seleção ao lado. Ganhos em
+              GBP e USD permanecem separados.
+            </p>
+          </div>
+        </div>
+        <div class="insight-grid">
+          <div class="panel">
+            <h2>Funil de participação</h2>
+            <p class="mini">Situação atual das submissões; uma triagem ou devolução não é aprovação.</p>
+            <div id="statusChart"></div>
+          </div>
+          <div class="panel">
+            <h2>Quando você participa</h2>
+            <div class="chart-control">
+              <label class="mini" for="weekdayMode">Comparar:</label
+              ><select id="weekdayMode">
+                <option value="count">Estudos aprovados</option>
+                <option value="minutes">Horas aprovadas</option>
+                <option value="gbp">Ganhos GBP</option>
+                <option value="usd">Ganhos USD</option>
+              </select>
+            </div>
+            <div id="weekdayChart"></div>
+            <p class="mini">
+              Por dia da semana de início. Uma amostra pequena pode não representar sua disponibilidade
+              futura.
+            </p>
+          </div>
+        </div>
+        <div class="two">
+          <div class="panel">
+            <h2>Pesquisadores com mais aprovações</h2>
+            <div id="topResearchers"></div>
+          </div>
+          <div class="panel">
+            <h2>Conciliação de valores</h2>
+            <div id="cash"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Leitura rápida</h2>
+          <div id="readout"></div>
+        </div>
+        <details class="warning compact">
+          <summary>ⓘ Como ler esta tela</summary>
+          <div>
+            Ganhos por estudos aprovados e créditos no PayPal podem ocorrer em datas diferentes. A diferença
+            entre eles não é automaticamente dinheiro perdido. Créditos <b>Pending</b> não são contados como
+            recebidos.
+          </div>
+        </details>
+      </section>
+      <section id="estudos" class="section">
+        <h1>Estudos</h1>
+        <p class="sub">O mesmo estudo é atualizado quando muda de situação; não vira uma linha duplicada.</p>
+        <div class="panel">
+          <div class="filters">
+            <input id="findStudy" placeholder="Buscar estudo ou pesquisador" /><select id="studyStatus">
+              <option value="">Todas as situações</option>
+              <option value="APPROVED">Aprovados</option>
+              <option value="AWAITING REVIEW">Aguardando análise</option>
+              <option value="SCREENED OUT">Triagens</option>
+              <option value="RETURNED">Devolvidos</option>
+            </select>
+          </div>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Início</th>
+                  <th>Estudo</th>
+                  <th>Pesquisador</th>
+                  <th>Situação</th>
+                  <th>Moeda</th>
+                  <th>Recompensa</th>
+                  <th>Bônus</th>
+                  <th>Tempo / ganho por hora</th>
+                </tr>
+              </thead>
+              <tbody id="studyRows"></tbody>
+              <tfoot id="studyTotals"></tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section id="pesquisadores" class="section">
+        <h1>Pesquisadores</h1>
+        <p class="sub">Compare quem oferece estudos e o retorno pelo tempo realmente gasto.</p>
+        <div class="panel">
+          <div class="filters">
+            <input id="findResearch" placeholder="Buscar pesquisador" /><select id="researchSort">
+              <option value="approved">Mais aprovações</option>
+              <option value="gbph">Maior GBP/h</option>
+              <option value="usdh">Maior USD/h</option>
+              <option value="total">Mais participações</option>
+            </select>
+          </div>
+          <p class="mini">Ganhos/hora são separados por moeda; clique no pesquisador para ver os detalhes.</p>
+          <div id="researchDetail"></div>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Pesquisador</th>
+                  <th>Participações</th>
+                  <th>Aprovados</th>
+                  <th>Pendentes</th>
+                  <th>Triagens</th>
+                  <th>Devolvidos</th>
+                  <th title="Aprovados ÷ participações finalizadas (sem os pendentes)">Aproveitamento</th>
+                  <th>GBP</th>
+                  <th>USD</th>
+                  <th>Horas aprovadas</th>
+                </tr>
+              </thead>
+              <tbody id="researchRows"></tbody>
+              <tfoot id="researchTotals"></tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section id="auditoria" class="section">
+        <h1>Auditoria de estudos e créditos</h1>
+        <p class="sub">
+          Triagens, estudos pendentes e conciliação tentativa por lote. Não confunda indícios com comprovantes
+          de pagamento.
+        </p>
+        <div id="auditCards" class="grid"></div>
+        <div class="panel">
+          <h2>1 · Triagens e tempo investido</h2>
+          <p class="mini">
+            O bônus informado nas triagens entra no total ganho, pois a soma reconcilia com o total exibido
+            pelo Prolific. A recompensa anunciada do estudo completo NÃO entra. O PayPal não identifica
+            individualmente qual triagem foi paga; confira se houver divergência futura.
+          </p>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Pesquisador</th>
+                  <th>Estudo</th>
+                  <th>Tempo</th>
+                  <th>Bônus de triagem</th>
+                  <th>Tratamento</th>
+                </tr>
+              </thead>
+              <tbody id="screenRows"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>2 · Estudos aguardando análise</h2>
+          <p class="mini">
+            Idade contada desde a conclusão, conforme a data do seu navegador. Prolific normalmente dá até 22
+            dias para revisão; o alerta não confirma atraso nem substitui consultar a situação atual na
+            plataforma.
+          </p>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Concluído em</th>
+                  <th>Estudo</th>
+                  <th>Pesquisador</th>
+                  <th>Valor anunciado</th>
+                  <th>Dias esperando</th>
+                  <th>Situação</th>
+                </tr>
+              </thead>
+              <tbody id="pendingRows"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>3 · Conciliação por lotes PayPal</h2>
+          <details class="warning compact">
+            <summary>ⓘ Como ler esta tela</summary>
+            <div>
+              Busca combinações de estudos aprovados na mesma moeda e iniciados até 30 dias antes do crédito.
+              O CSV Prolific não informa a data de aprovação nem qual estudo compõe um pagamento agregado.
+              <b>Uma combinação de valores NÃO comprova vínculo</b>; ausência de combinação NÃO significa
+              falta de pagamento.
+            </div>
+          </details>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Crédito PayPal</th>
+                  <th>Moeda</th>
+                  <th>Valor</th>
+                  <th>Transações</th>
+                  <th>Estudos candidatos</th>
+                  <th>Resultado</th>
+                </tr>
+              </thead>
+              <tbody id="lotRows"></tbody>
+            </table>
+          </div>
+          <div id="lotDetail" class="detail" style="display: none"></div>
+        </div>
+      </section>
+      <section id="diario" class="section">
+        <h1>Metas e histórico diário</h1>
+        <p class="sub">
+          Defina as metas, veja o calendário de atividade, os melhores horários e os últimos 14 dias. Usa os
+          filtros de moeda e pesquisador do topo, mas ignora o período (sempre calendário atual).
+        </p>
+        <details class="warning compact">
+          <summary>ⓘ Como ler esta tela</summary>
+          <div>
+            “Concluídas” = estudos aprovados + aguardando análise (trabalho entregue). Triagens e devoluções
+            não contam. Valores em USD/GBP só incluem aprovados e bônus de triagem; o que está em análise
+            aparece como “a confirmar”.
+          </div>
+        </details>
+        <div class="panel">
+          <h2>Metas</h2>
+          <p class="mini">
+            Deixe em branco para não acompanhar uma meta. Tarefas = concluídas; valor em USD (ganhos em GBP
+            são mostrados à parte). “Dias de trabalho” é quantos dias por semana você pretende trabalhar
+            (quaisquer dias — folgas não quebram sequência); define o ritmo por dia útil, as sequências por
+            semana/mês e a sugestão de subir a meta.
+          </p>
+          <div class="goal-form">
+            <label
+              >Dias de trabalho por semana<input
+                id="goalWorkDays"
+                type="number"
+                min="1"
+                max="7"
+                step="1"
+                placeholder="ex.: 5" /></label
+            ><label
+              >Tarefas por dia<input
+                id="goalDailyTasks"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="ex.: 8" /></label
+            ><label
+              >USD por dia<input
+                id="goalDailyUsd"
+                type="number"
+                min="0"
+                step="0.5"
+                placeholder="ex.: 40" /></label
+            ><label
+              >Tarefas por semana<input
+                id="goalWeeklyTasks"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="ex.: 40" /></label
+            ><label
+              >USD por semana<input
+                id="goalWeeklyUsd"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="ex.: 200" /></label
+            ><label
+              >Tarefas por mês<input
+                id="goalMonthlyTasks"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="ex.: 150" /></label
+            ><label
+              >USD por mês<input id="goalMonthlyUsd" type="number" min="0" step="1" placeholder="ex.: 800"
+            /></label>
+          </div>
+          <button class="btn" id="saveGoals">Salvar metas</button>
+          <span class="mini" id="goalsMessage"></span>
+        </div>
+        <div class="two">
+          <div class="panel">
+            <h2>Calendário de atividade <small>(últimas 20 semanas)</small></h2>
+            <div id="heatmap" class="heat"></div>
+            <div class="heat-legend">
+              Menos <i style="background: #e6edf2"></i><i style="background: #bfe3e6"></i
+              ><i style="background: #7cc7cd"></i><i style="background: #2f9ba5"></i
+              ><i style="background: #087f8c"></i> Mais · passe o mouse para detalhes · linhas: segunda a
+              domingo
+            </div>
+          </div>
+          <div class="panel">
+            <h2>Melhores horários para pegar tarefas</h2>
+            <p class="mini">
+              Estudo:
+              <select id="hourStudy">
+                <option value="AI Images">AI Images - Evaluation</option>
+                <option value="AI Videos">AI Videos - Evaluation</option>
+                <option value="AI ">Qualquer "AI … - Evaluation"</option>
+                <option value="">Todos os estudos</option>
+              </select>
+            </p>
+            <div id="hourChart"></div>
+            <p class="mini">
+              Por hora de início: quantidade concluída e taxa de aprovação entre estudos finalizados
+              (aprovados, triagens e devoluções). Hora local do navegador.
+            </p>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Últimos 14 dias</h2>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Dia</th>
+                  <th>Iniciados</th>
+                  <th>Concluídos</th>
+                  <th>Aprovados</th>
+                  <th>Em análise</th>
+                  <th>Triagens</th>
+                  <th>Devolvidos</th>
+                  <th>USD</th>
+                  <th>GBP</th>
+                  <th>Horas</th>
+                  <th>USD/h</th>
+                  <th>Meta diária</th>
+                </tr>
+              </thead>
+              <tbody id="dailyRows"></tbody>
+              <tfoot id="dailyTotals"></tfoot>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Em análise há mais de 14 dias</h2>
+          <div id="agingPending"></div>
+          <p class="mini">
+            O Prolific dá ao pesquisador até 21 dias para aprovar. Depois disso, a aprovação costuma ser
+            automática; vale conferir no site.
+          </p>
+        </div>
+      </section>
+      <section id="atencao" class="section">
+        <h1>Precisa de atenção</h1>
+        <p class="sub">
+          Uma fila prática de itens a verificar, não uma lista de pagamentos comprovadamente devidos. O número
+          no menu conta só os dois primeiros (que pedem ação); os demais são informativos.
+        </p>
+        <div id="attentionList"></div>
+      </section>
+      <section id="eficiencia" class="section">
+        <h1>Eficiência do seu tempo</h1>
+        <p class="sub">
+          Total ganho (estudos aprovados + bônus de triagens) dividido por todo o tempo registrado na mesma
+          moeda.
+        </p>
+        <details class="warning compact">
+          <summary>ⓘ Como ler esta tela</summary>
+          <div>
+            O cálculo não inclui o tempo de espera por novos estudos. Estudos pendentes contam como tempo, mas
+            não como pagamento confirmado; a taxa pode subir quando forem aprovados. GBP e USD nunca são
+            somados.
+          </div>
+        </details>
+        <div id="effCards" class="grid"></div>
+        <div class="insight-grid">
+          <div class="panel">
+            <h2>Distribuição dos aprovados por ganho/hora</h2>
+            <div class="chart-control">
+              <label class="mini" for="effCurrency">Moeda:</label
+              ><select id="effCurrency">
+                <option value="GBP">GBP</option>
+                <option value="USD">USD</option>
+              </select>
+            </div>
+            <div id="effDistribution"></div>
+            <p class="mini">
+              Somente estudos aprovados com início e fim. Faixas representam seu ganho/hora individual, não a
+              regra de mediana do Prolific.
+            </p>
+          </div>
+          <div class="panel">
+            <h2>Melhores e piores estudos aprovados</h2>
+            <div id="effExtremes"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Pesquisadores: pagamento × tempo investido</h2>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Pesquisador</th>
+                  <th>Estudos</th>
+                  <th>Tempo total</th>
+                  <th>Tempo em triagens</th>
+                  <th>Ganhos GBP*</th>
+                  <th>GBP/h de participação</th>
+                  <th>Ganhos USD*</th>
+                  <th>USD/h de participação</th>
+                </tr>
+              </thead>
+              <tbody id="effResearchRows"></tbody>
+            </table>
+          </div>
+          <p class="mini">
+            Cada taxa usa o total ganho (aprovados + bônus de triagens) e TODO o tempo registrado na
+            respectiva moeda. Pagamentos pendentes ainda não entram no numerador.
+          </p>
+        </div>
+        <div class="panel">
+          <h2>Comparação entre períodos</h2>
+          <div class="chart-control">
+            <select id="comparePeriod">
+              <option value="week">Esta semana × anterior</option>
+              <option value="month">Este mês × anterior</option>
+            </select>
+          </div>
+          <div id="effComparison"></div>
+          <p class="mini">
+            Intervalos de calendário conforme a data local do navegador; o período atual pode estar
+            incompleto. Ganhos são agrupados pela data de início dos estudos, não pela data do crédito PayPal.
+          </p>
+        </div>
+      </section>
+      <section id="paypal" class="section">
+        <h1>Extrato PayPal</h1>
+        <p class="sub">
+          O extrato completo é preservado: créditos, linhas pendentes, conversões e saques. Se filtrar por GBP
+          ou USD no topo, movimentos em BRL deixam de aparecer nesta lista.
+        </p>
+        <div class="panel">
+          <h2>Previsão de conversão para reais — caixa</h2>
+          <div class="filters">
+            <label
+              >Valor a converter<br /><input
+                type="number"
+                min="0"
+                step="0.01"
+                id="forecastAmount"
+                value="10" /></label
+            ><label
+              >Moeda<br /><select id="forecastCurrency">
+                <option value="GBP">GBP</option>
+                <option value="USD">USD</option>
+              </select></label
+            >
+          </div>
+          <div id="forecastResult"></div>
+          <p class="mini">
+            Previsão baseada em até 5 conversões concluídas. Abaixo, cada operação compara a taxa informada no
+            extrato com BRL recebido ÷ moeda estrangeira. Diferença pequena pode vir do arredondamento em
+            centavos; não permite deduzir a margem do PayPal nem substitui a cotação fiscal.
+          </p>
+          <h2>Taxas das conversões realizadas</h2>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Moeda usada</th>
+                  <th>Valor usado</th>
+                  <th>BRL recebido</th>
+                  <th>Exchange Rate do PayPal</th>
+                  <th>Taxa efetiva calculada</th>
+                  <th>Diferença no BRL*</th>
+                  <th>Leitura</th>
+                </tr>
+              </thead>
+              <tbody id="conversionRows"></tbody>
+            </table>
+          </div>
+          <p class="mini">
+            * BRL recebido − (valor na moeda × Exchange Rate). Isto é a diferença entre os registros daquela
+            conversão, <b>não</b> a tarifa do PayPal. O valor em BRL está arredondado a centavos.
+          </p>
+        </div>
+        <div class="panel">
+          <div class="filters">
+            <input id="findPaypal" placeholder="Buscar transação ou moeda" /><select id="paypalStatus">
+              <option value="">Todas as situações</option>
+              <option value="Completed">Concluídos</option>
+              <option value="Pending">Pendentes</option>
+            </select>
+          </div>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data/hora</th>
+                  <th>Tipo</th>
+                  <th>Situação</th>
+                  <th>Moeda</th>
+                  <th>Total</th>
+                  <th>Cotação PayPal</th>
+                  <th>ID transação</th>
+                </tr>
+              </thead>
+              <tbody id="paypalRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section id="ir" class="section">
+        <h1>Recebimentos e IR</h1>
+        <p class="sub">Base de conferência por crédito PayPal concluído — não por saque.</p>
+        <div class="warning">
+          <b>Não é um DARF.</b> Para GBP, usamos referências do Bank of England, que não são taxas oficiais. O
+          crédito de 18/10/2026 caiu num domingo: a taxa de 16/10 é uma hipótese a validar. As taxas USD
+          compra já publicadas de 2026 ficam registradas com fonte da Receita; meses sem taxa fiscal ficam
+          pendentes. Outras rendas, deduções e data efetiva de disponibilidade precisam de conferência.
+        </div>
+        <div class="panel" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+          <div style="flex: 1; min-width: 260px">
+            <h2 style="margin: 0 0 4px">Cotações oficiais pendentes</h2>
+            <p class="mini" style="margin: 0">
+              Busca na API pública do Banco Central (PTAX) o dólar compra fiscal dos meses com crédito e o
+              GBP→USD dos dias de crédito em libra. Só preenche o que está faltando; nada que você já
+              cadastrou é alterado. É a única função do app que acessa a internet, e só quando você clica.
+            </p>
+          </div>
+          <button class="btn" id="fetchRates">Buscar cotações oficiais (Banco Central)</button
+          ><span class="mini" id="fetchRatesMsg" style="flex-basis: 100%"></span>
+        </div>
+        <div id="taxCards" class="grid"></div>
+        <div class="panel">
+          <h2>Conferência antes do Carnê-Leão</h2>
+          <div id="taxValidation" class="warning"></div>
+          <p class="mini">
+            A soma em BRL abaixo é uma aproximação dos rendimentos, NÃO o imposto devido. Outras rendas e
+            deduções não são importadas; para outro mês é preciso cadastrar também o dólar compra fiscal.
+            Fonte e observação de cada referência GBP/USD aparecem na tabela.
+          </p>
+        </div>
+        <div class="panel">
+          <h2>Rendimento estimado por mês <small>(base do Carnê-Leão)</small></h2>
+          <p class="mini">
+            Soma dos créditos PayPal concluídos por mês de recebimento, convertidos pelas referências da
+            tabela abaixo. É o número a comparar com a tabela progressiva mensal da Receita — não é imposto
+            devido nem DARF.
+          </p>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mês</th>
+                  <th>Créditos</th>
+                  <th>USD</th>
+                  <th>GBP</th>
+                  <th>R$ estimado</th>
+                  <th>Sem cotação</th>
+                </tr>
+              </thead>
+              <tbody id="taxMonthRows"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Créditos usados na estimativa</h2>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Crédito</th>
+                  <th>Moeda</th>
+                  <th>Valor original</th>
+                  <th>GBP→USD referência</th>
+                  <th>Valor fiscal aproximado R$</th>
+                  <th>USD compra fiscal</th>
+                  <th>Fonte</th>
+                  <th>Atenção</th>
+                </tr>
+              </thead>
+              <tbody id="taxRows"></tbody>
+            </table>
+          </div>
+          <p class="mini">
+            Fonte de GBP/USD:
+            <a href="https://www.bankofengland.co.uk/boeapps/database/Rates.asp" target="_blank"
+              >Bank of England</a
+            >. USD/BRL fiscal:
+            <a
+              href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/conversao/2026"
+              target="_blank"
+              >Receita Federal</a
+            >. Meses sem USD compra fiscal ficam pendentes; GBP também precisa de referência da data do
+            crédito.
+          </p>
+        </div>
+        <div class="panel">
+          <h2>Dólar compra fiscal por mês</h2>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mês do recebimento</th>
+                  <th>USD compra (R$)</th>
+                  <th>Fonte registrada</th>
+                </tr>
+              </thead>
+              <tbody id="fiscalRows"></tbody>
+            </table>
+          </div>
+          <p class="mini">
+            Taxas publicadas pela Receita para 2026 foram cadastradas sem usar a cotação do PayPal. Meses
+            ainda não publicados NÃO são preenchidos por previsão. Confirme no
+            <a
+              href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/conversao/2026"
+              target="_blank"
+              >site da Receita</a
+            >.
+          </p>
+          <div class="filters">
+            <label>Mês<br /><input type="month" id="fiscalMonth" /></label
+            ><label
+              >USD compra<br /><input
+                type="number"
+                step="0.0001"
+                id="fiscalRate"
+                placeholder="Ex.: 5,1484" /></label
+            ><label
+              >Fonte verificada<br /><input
+                id="fiscalSource"
+                placeholder="URL ou documento da Receita" /></label
+            ><button class="btn" id="saveFiscal" style="align-self: end">Salvar taxa verificada</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Adicionar cotação GBP→USD</h2>
+          <div class="filters">
+            <input type="date" id="fxDate" /><input
+              type="number"
+              step="0.0001"
+              id="fxRate"
+              placeholder="USD por GBP"
+            /><input id="fxSource" placeholder="Fonte da taxa" /><button class="btn" id="saveFx">
+              Salvar taxa
+            </button>
+          </div>
+          <p class="mini">
+            Confira a fonte e a regra aplicável; taxas inseridas por você não são automaticamente homologadas
+            pela Receita.
+          </p>
+        </div>
+      </section>
+      <section id="relatorios" class="section">
+        <h1>Relatório mensal exportável</h1>
+        <p class="sub">
+          Um resumo auditável de estudos, horas, créditos PayPal, conversões, saques e referências de câmbio.
+        </p>
+        <div class="panel">
+          <h2>Escolha o mês</h2>
+          <div class="filters">
+            <input type="month" id="reportMonth" /><button class="btn" id="reportCsv">Baixar CSV</button
+            ><button class="btn" id="reportPdf">Abrir para imprimir / salvar em PDF</button>
+          </div>
+          <p class="mini">
+            O relatório usa o mês inteiro do banco de dados, independentemente dos filtros globais. Ao abrir a
+            versão para impressão, clique em “Imprimir / Salvar em PDF” e escolha “Salvar como PDF” no
+            navegador. Não é declaração fiscal ou DARF.
+          </p>
+        </div>
+        <div class="panel">
+          <h2>O que entra no arquivo?</h2>
+          <div class="insight-grid">
+            <p>
+              ✓ Estudos por <b>data de início</b>, status, pesquisador, tempo e valor aprovado separado por
+              moeda.<br />✓ PayPal por <b>data da transação</b>, mantendo crédito, conversão e saque como
+              eventos distintos.
+            </p>
+            <p>
+              ✓ Créditos e referências de câmbio com fonte e hipóteses visíveis.<br />✓ Avisos sobre valores
+              que <b>não devem ser somados</b> ou tratados como imposto devido.
+            </p>
+          </div>
+        </div>
+        <details class="warning compact">
+          <summary>ⓘ Como ler esta tela</summary>
+          <div>
+            O relatório pode conter títulos de estudos e IDs de transação PayPal. Guarde o PDF/CSV em local
+            privado. Se o PayPal e o Prolific registraram um valor em meses diferentes, não haverá igualdade
+            automática entre os totais do mesmo mês.
+          </div>
+        </details>
+      </section>
+      <section id="importar" class="section">
+        <h1>Importar relatórios</h1>
+        <p class="sub">
+          Envie os arquivos CSV diretamente aqui. Você pode enviar exportações completas repetidas vezes sem
+          duplicar registros.
+        </p>
+        <div class="panel">
+          <h2>Importar da pasta Downloads com um clique</h2>
+          <p class="mini">
+            O app procura em <code>~/Downloads</code> o arquivo mais recente de cada tipo (pelo cabeçalho, não
+            pelo nome). Antes de qualquer importação é feita uma cópia do banco em
+            <code>backups/</code> (mantém as 10 últimas).
+          </p>
+          <div class="import-latest" id="latestFiles">Procurando arquivos...</div>
+          <span class="mini" id="latestMsg"></span>
+        </div>
+        <div class="two">
+          <div class="panel">
+            <h2>Histórico Prolific</h2>
+            <div class="drop">
+              <b>my_prolific_submission_history.csv</b
+              ><input type="file" id="prolificFile" accept=".csv,.CSV,text/csv" />
+            </div>
+            <p class="mini">
+              Identifica uma submissão por título, pesquisador e início. Se ela mudar de Pending para
+              Approved, atualiza a mesma linha.
+            </p>
+          </div>
+          <div class="panel">
+            <h2>Extrato PayPal</h2>
+            <div class="drop">
+              <b>Download.CSV</b><input type="file" id="paypalFile" accept=".csv,.CSV,text/csv" />
+            </div>
+            <p class="mini">
+              Cada lançamento é identificado por data, hora, tipo, situação, moeda, valor e ID. Um arquivo só
+              com cabeçalho não apaga seus dados.
+            </p>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Histórico de importações</h2>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Quando</th>
+                  <th>Fonte</th>
+                  <th>Arquivo</th>
+                  <th>Linhas</th>
+                  <th>Novas</th>
+                  <th>Atualizadas</th>
+                  <th>Ignoradas</th>
+                </tr>
+              </thead>
+              <tbody id="importRows"></tbody>
+            </table>
+          </div>
+          <p class="mini">
+            Importações feitas antes deste patch não constam no histórico, mas seus dados foram preservados.
+          </p>
+        </div>
+        <div id="importMessage" class="warning">
+          Os dados ficam em <code>dados.sqlite3</code> na pasta deste aplicativo. Um backup automático é salvo
+          em <code>backups/</code> antes de cada importação (10 mais recentes).
+        </div>
+      </section>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

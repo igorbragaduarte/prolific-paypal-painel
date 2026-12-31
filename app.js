@@ -225,12 +225,120 @@ function scopedSeries(ss) {
     weekly: Object.values(byWeek).sort((a, b) => a.month.localeCompare(b.month)),
   };
 }
-function render() {
+// Contexto compartilhado entre as abas: filtros globais aplicados uma vez por render().
+function buildContext() {
   let {ss, pp} = filteredData(),
     m = scopedMetrics(ss, pp),
     rr = scopedResearchers(ss),
     tx = state.tax || [],
     series = scopedSeries(ss);
+  let approvedStudies = ss.filter((x) => x.status === 'APPROVED'),
+    duration = (x) =>
+      x.completed ? Math.max(0, (new Date(x.completed) - new Date(x.started)) / 3600000) : 0;
+  let screened = ss.filter((x) => x.status === 'SCREENED OUT'),
+    pending = ss.filter((x) => x.status === 'AWAITING REVIEW'),
+    minutes = (x) =>
+      x.completed && x.started ? Math.max(0, (new Date(x.completed) - new Date(x.started)) / 60000) : 0;
+  let screenMinutes = screened.reduce((n, x) => n + minutes(x), 0),
+    screenGBP = screened.filter((x) => x.currency === 'GBP').reduce((n, x) => n + x.bonus, 0),
+    screenUSD = screened.filter((x) => x.currency === 'USD').reduce((n, x) => n + x.bonus, 0);
+  // Itens de atenção respeitam filtros de estudos. Lotes usam só período/moeda; pesquisador não tem vínculo no extrato.
+  let applicableLots = (state.lots || []).filter((x) => {
+      let currency = $('globalCurrency').value,
+        period = $('globalPeriod').value,
+        start = $('dateStart').value,
+        end = $('dateEnd').value,
+        min = '';
+      if (period === 'custom') min = start;
+      else if (period !== 'all') {
+        let d = new Date();
+        d.setDate(d.getDate() - Number(period) + 1);
+        min = [
+          d.getFullYear(),
+          String(d.getMonth() + 1).padStart(2, '0'),
+          String(d.getDate()).padStart(2, '0'),
+        ].join('-');
+      }
+      return (
+        (!currency || x.currency === currency) &&
+        (!min || x.day >= min) &&
+        (!end || period !== 'custom' || x.day <= end)
+      );
+    }),
+    unmatched = applicableLots.filter((x) => !x.matches.length),
+    hypothetical = (state.tax || []).filter((x) => x.fx_note?.includes('hipótese')),
+    oldPending = pending.filter(
+      (x) => x.completed && Math.floor((new Date() - new Date(x.completed)) / 86400000) >= 22,
+    );
+  return {
+    ss,
+    pp,
+    m,
+    rr,
+    tx,
+    series,
+    approvedStudies,
+    duration,
+    screened,
+    pending,
+    minutes,
+    applicableLots,
+    unmatched,
+    hypothetical,
+    oldPending,
+    screenMinutes,
+    screenGBP,
+    screenUSD,
+  };
+}
+function attentionItems({screened, pending, unmatched, hypothetical, oldPending}) {
+  let attention = [
+    {
+      label: 'Pendentes para revisar',
+      count: oldPending.length,
+      urgent: true,
+      desc: 'Mais de 22 dias desde conclusão; confirme o status no Prolific.',
+      tab: 'auditoria',
+    },
+    {
+      label: 'Câmbio usado como hipótese',
+      count: hypothetical.length,
+      urgent: true,
+      desc: 'A taxa de domingo exige confirmação do critério.',
+      tab: 'ir',
+    },
+    {
+      label: 'Lotes sem combinação exata',
+      count: unmatched.length,
+      desc: 'Informativo: créditos diários do Prolific raramente batem com um estudo só. Não é prova de pagamento ausente.',
+      tab: 'auditoria',
+    },
+    {
+      label: 'Triagens com bônus no total',
+      count: screened.filter((x) => x.bonus > 0).length,
+      desc: 'Informativo: conferir se o total do Prolific continua conciliando após novas exportações.',
+      tab: 'auditoria',
+    },
+  ];
+  return attention;
+}
+function renderAttentionCount(ctx) {
+  let attention = attentionItems(ctx);
+  $('attentionCount').textContent = attention.filter((x) => x.urgent).reduce((n, x) => n + x.count, 0) || '';
+}
+function renderAtencao(ctx) {
+  let attention = attentionItems(ctx);
+  $('attentionList').innerHTML = attention
+    .map(
+      (x) =>
+        `<div class="panel clickable attention-item" data-tabto="${x.tab}"><div style="display:flex;justify-content:space-between;gap:15px"><h2>${esc(x.label)}</h2><span class="pill">${x.count}</span></div><p class="mini">${esc(x.desc)}</p><span class="mini">Abrir ${x.tab === 'ir' ? 'Financeiro → IR estimado' : 'Estudos → Auditoria'} →</span></div>`,
+    )
+    .join('');
+  $('attentionList')
+    .querySelectorAll('[data-tabto]')
+    .forEach((el) => (el.onclick = () => activateTab(el.dataset.tabto)));
+}
+function renderVisao({ss, m, rr, series, approvedStudies, duration}) {
   cards('cards', [
     ['Estudos', m.studies, 'No período/filtros selecionados'],
     [
@@ -246,10 +354,7 @@ function render() {
     ['Sacado em BRL', money(m.withdrawn), 'Saídas para banco'],
   ]);
   let screenedTotal = ss.filter((x) => x.status === 'SCREENED OUT').length,
-    returnedTotal = ss.filter((x) => x.status === 'RETURNED').length,
-    approvedStudies = ss.filter((x) => x.status === 'APPROVED');
-  let duration = (x) =>
-    x.completed ? Math.max(0, (new Date(x.completed) - new Date(x.started)) / 3600000) : 0;
+    returnedTotal = ss.filter((x) => x.status === 'RETURNED').length;
   let approvedHrs = approvedStudies.reduce((a, x) => a + duration(x), 0),
     screenHrs = ss.filter((x) => x.status === 'SCREENED OUT').reduce((a, x) => a + duration(x), 0);
   let byCurrency = (c) => approvedStudies.filter((x) => x.currency === c),
@@ -340,13 +445,17 @@ function render() {
       });
   $('cash').innerHTML =
     `<p><b>Prolific total ganho:</b> ${money(m.earned_gbp, 'GBP')} e ${money(m.earned_usd, 'USD')} <span class="mini">(aprovados + bônus de triagens)</span></p><p><b>PayPal creditado:</b> ${money(m.paypal_gbp, 'GBP')} e ${money(m.paypal_usd, 'USD')}</p><p><b>BRL convertido:</b> ${money(m.converted)} · <b>BRL sacado:</b> ${money(m.withdrawn)}</p><p class="mini">Conversão e saque são movimentos do mesmo saldo, não novos rendimentos.</p>`;
-  let screened = ss.filter((x) => x.status === 'SCREENED OUT'),
-    pending = ss.filter((x) => x.status === 'AWAITING REVIEW'),
-    minutes = (x) =>
-      x.completed && x.started ? Math.max(0, (new Date(x.completed) - new Date(x.started)) / 60000) : 0;
-  let screenMinutes = screened.reduce((n, x) => n + minutes(x), 0),
-    screenGBP = screened.filter((x) => x.currency === 'GBP').reduce((n, x) => n + x.bonus, 0),
-    screenUSD = screened.filter((x) => x.currency === 'USD').reduce((n, x) => n + x.bonus, 0);
+  $('topResearchers').innerHTML = rr
+    .slice(0, 7)
+    .map(
+      (x) =>
+        `<div style="margin:13px 0"><div style="display:flex;justify-content:space-between"><b>${esc(x.name)}</b><span>${x.approved} aprovados</span></div><div class="bar"><i style="width:${Math.max(3, (100 * x.approved) / Math.max(1, rr[0]?.approved || 1))}%"></i></div></div>`,
+    )
+    .join('');
+  renderRatesNotice();
+  renderGoalBanner();
+}
+function renderAuditoria({screened, pending, minutes, applicableLots, screenMinutes, screenGBP, screenUSD}) {
   cards('auditCards', [
     ['Triagens', screened.length, 'Participações com triagem'],
     ['Tempo em triagens', num(screenMinutes) + ' min', 'Pelos horários disponíveis'],
@@ -368,72 +477,6 @@ function render() {
         return `<tr><td>${date(x.completed || x.started)}</td><td>${esc(x.title)}</td><td>${esc(x.researcher)}</td><td>${money(x.reward, x.currency)}</td><td>${days === null ? 'Sem data' : days + ' dias'}</td><td><span class="badge ${days !== null && days >= 22 ? 'pending' : 'other'}">${days !== null && days >= 22 ? 'Revisar no Prolific' : 'Aguardando'}</span></td></tr>`;
       })
       .join('') || '<tr><td colspan="6">Nenhum estudo pendente.</td></tr>';
-  // Itens de atenção respeitam filtros de estudos. Lotes usam só período/moeda; pesquisador não tem vínculo no extrato.
-  let applicableLots = (state.lots || []).filter((x) => {
-      let currency = $('globalCurrency').value,
-        period = $('globalPeriod').value,
-        start = $('dateStart').value,
-        end = $('dateEnd').value,
-        min = '';
-      if (period === 'custom') min = start;
-      else if (period !== 'all') {
-        let d = new Date();
-        d.setDate(d.getDate() - Number(period) + 1);
-        min = [
-          d.getFullYear(),
-          String(d.getMonth() + 1).padStart(2, '0'),
-          String(d.getDate()).padStart(2, '0'),
-        ].join('-');
-      }
-      return (
-        (!currency || x.currency === currency) &&
-        (!min || x.day >= min) &&
-        (!end || period !== 'custom' || x.day <= end)
-      );
-    }),
-    unmatched = applicableLots.filter((x) => !x.matches.length),
-    hypothetical = (state.tax || []).filter((x) => x.fx_note?.includes('hipótese')),
-    oldPending = pending.filter(
-      (x) => x.completed && Math.floor((new Date() - new Date(x.completed)) / 86400000) >= 22,
-    );
-  let attention = [
-    {
-      label: 'Pendentes para revisar',
-      count: oldPending.length,
-      urgent: true,
-      desc: 'Mais de 22 dias desde conclusão; confirme o status no Prolific.',
-      tab: 'auditoria',
-    },
-    {
-      label: 'Câmbio usado como hipótese',
-      count: hypothetical.length,
-      urgent: true,
-      desc: 'A taxa de domingo exige confirmação do critério.',
-      tab: 'ir',
-    },
-    {
-      label: 'Lotes sem combinação exata',
-      count: unmatched.length,
-      desc: 'Informativo: créditos diários do Prolific raramente batem com um estudo só. Não é prova de pagamento ausente.',
-      tab: 'auditoria',
-    },
-    {
-      label: 'Triagens com bônus no total',
-      count: screened.filter((x) => x.bonus > 0).length,
-      desc: 'Informativo: conferir se o total do Prolific continua conciliando após novas exportações.',
-      tab: 'auditoria',
-    },
-  ];
-  $('attentionCount').textContent = attention.filter((x) => x.urgent).reduce((n, x) => n + x.count, 0) || '';
-  $('attentionList').innerHTML = attention
-    .map(
-      (x) =>
-        `<div class="panel clickable attention-item" data-tabto="${x.tab}"><div style="display:flex;justify-content:space-between;gap:15px"><h2>${esc(x.label)}</h2><span class="pill">${x.count}</span></div><p class="mini">${esc(x.desc)}</p><span class="mini">Abrir ${x.tab === 'ir' ? 'Financeiro → IR estimado' : 'Estudos → Auditoria'} →</span></div>`,
-    )
-    .join('');
-  $('attentionList')
-    .querySelectorAll('[data-tabto]')
-    .forEach((el) => (el.onclick = () => activateTab(el.dataset.tabto)));
   $('lotRows').innerHTML =
     applicableLots
       .map(
@@ -452,6 +495,8 @@ function render() {
           box.innerHTML = `<b>${esc(lot.day)} · ${money(lot.amount, lot.currency)}</b><p>${esc(lot.status)}</p>${lot.matches.length ? lot.matches.map((match, i) => `<p><b>Possibilidade ${i + 1}:</b> ${match.map((m) => `${esc(m.title)} (${money(m.amount, lot.currency)})`).join(' + ')}</p>`).join('') : '<p>Nenhuma combinação exata nesta janela de 30 dias.</p>'}<p class="mini">Isto é uma sugestão para auditoria, não associação confirmada.</p>`;
         }),
     );
+}
+function renderEficiencia({ss, m, rr, approvedStudies, duration}) {
   // Eficiência: denominador inclui TODO o tempo registrado por moeda, inclusive triagens/devolvidos/pendentes.
   let allHours = (c) => ss.filter((x) => x.currency === c).reduce((sum, x) => sum + duration(x), 0),
     fullRate = (c) => (allHours(c) ? (c === 'GBP' ? m.earned_gbp : m.earned_usd) / allHours(c) : 0);
@@ -556,13 +601,8 @@ function render() {
         return `<tr><td>${label}</td><td>${format(old)}</td><td>${format(newv)}</td><td>${delta > 0 ? '+' : ''}${format(delta)}</td></tr>`;
       })
       .join('')}</tbody></table></div>`;
-  $('topResearchers').innerHTML = rr
-    .slice(0, 7)
-    .map(
-      (x) =>
-        `<div style="margin:13px 0"><div style="display:flex;justify-content:space-between"><b>${esc(x.name)}</b><span>${x.approved} aprovados</span></div><div class="bar"><i style="width:${Math.max(3, (100 * x.approved) / Math.max(1, rr[0]?.approved || 1))}%"></i></div></div>`,
-    )
-    .join('');
+}
+function renderEstudos({ss}) {
   let q = $('findStudy').value.toLowerCase(),
     status = $('studyStatus').value;
   let shown = ss.filter(
@@ -591,6 +631,8 @@ function render() {
       return `<tr><td data-v="${x.started}">${date(x.started)}</td><td>${esc(x.title)}</td><td>${esc(x.researcher)}</td><td><span class="badge ${x.status === 'APPROVED' ? '' : x.status === 'AWAITING REVIEW' ? 'pending' : x.status === 'RETURNED' || x.status === 'REJECTED' || x.status === 'TIMED OUT' ? 'bad' : 'other'}">${esc(statusName(x.status))}</span></td><td>${esc(x.currency)}</td><td>${money(x.reward, x.currency)}</td><td>${money(x.bonus, x.currency)}</td><td data-v="${mins}">${mins ? num(mins) + ' min' : '<span class="mini">sem término</span>'}${rate ? ' · ' + money(rate, x.currency) + '/h' : ''}</td></tr>`;
     })
     .join('');
+}
+function renderPesquisadores({ss, rr}) {
   let rq = $('findResearch').value.toLowerCase(),
     sort = $('researchSort').value;
   let rlist = rr
@@ -647,6 +689,8 @@ function render() {
   $('researchDetail').innerHTML = person
     ? `<div class="detail"><b>${esc(person.name)}</b> <span class="pill">${person.approved} aprovados</span><p>Ganho/hora GBP: <b>${hrs('GBP') ? money(person.gbp / hrs('GBP'), 'GBP') : '—'}</b> · USD: <b>${hrs('USD') ? money(person.usd / hrs('USD'), 'USD') : '—'}</b></p><p class="mini">${person.pending} pendentes · ${person.screened} triagens · ${person.total} participações. Ganho/hora calculado somente nos estudos aprovados da respectiva moeda.</p></div>`
     : '';
+}
+function renderPaypal({pp}) {
   let pf = (state.paypal_forecast || {})[$('forecastCurrency').value],
     inputAmount = Number($('forecastAmount').value);
   $('forecastResult').innerHTML =
@@ -662,8 +706,8 @@ function render() {
         })
         .join('')
     : '<tr><td colspan="8">Nenhuma conversão completa pareada nessa moeda.</td></tr>';
-  q = $('findPaypal').value.toLowerCase();
-  status = $('paypalStatus').value;
+  let q = $('findPaypal').value.toLowerCase();
+  let status = $('paypalStatus').value;
   $('paypalRows').innerHTML = pp
     .filter(
       (x) =>
@@ -675,6 +719,8 @@ function render() {
         `<tr><td>${date(x.dt)}</td><td>${esc(typeName(x.type))}</td><td><span class="badge ${x.status === 'Pending' ? 'pending' : ''}">${esc(statusName(x.status))}</span></td><td>${esc(x.currency)}</td><td>${money(x.total, x.currency)}</td><td>${x.fx ? num(x.fx) : '—'}</td><td>${esc(x.transaction_id)}</td></tr>`,
     )
     .join('');
+}
+function renderIr({m, tx}) {
   cards('taxCards', [
     ['Créditos com referências cambiais', money(m.tax_brl_complete), 'Estimativa BRL, não imposto devido'],
     ['Pendências de cotação', m.tax_missing, 'Créditos sem taxa suficiente'],
@@ -686,13 +732,6 @@ function render() {
       ? 'Faltam cotações para ' + m.tax_missing + ' crédito(s). '
       : 'Todas as cotações dos créditos conhecidos estão preenchidas. ') +
     'A referência de 18/10 usa a taxa de 16/10 por ser domingo e precisa ser validada. Outras rendas e deduções não foram informadas; nenhum valor desta página deve ser tratado como DARF pronto.';
-  $('importRows').innerHTML =
-    (state.imports || [])
-      .map(
-        (x) =>
-          `<tr><td>${esc(x.imported_at)}</td><td>${esc(x.source)}</td><td>${esc(x.filename)}</td><td>${x.rows}</td><td>${x.added}</td><td>${x.updated}</td><td>${x.skipped}</td></tr>`,
-      )
-      .join('') || '<tr><td colspan="7">Nenhuma importação feita pelo app ainda.</td></tr>';
   $('fiscalRows').innerHTML = (state.fiscal_usd || [])
     .sort((a, b) => b.month.localeCompare(a.month))
     .map(
@@ -726,15 +765,51 @@ function render() {
         `<tr><td>${esc(x.day)}</td><td>${esc(x.currency)}</td><td>${money(x.amount, x.currency)}</td><td>${x.gbpusd || '—'}</td><td>${x.brl_tax === null ? 'Pendente' : money(x.brl_tax)}</td><td>${x.usd_buy ? 'R$ ' + Number(x.usd_buy).toFixed(4).replace('.', ',') : 'Pendente'}</td><td>${x.currency === 'GBP' ? esc((state.fx || []).find((f) => f.day === x.day)?.source || 'Fonte não informada') : 'Receita Federal (USD/BRL)'}</td><td>${esc(x.fx_note || '')}</td></tr>`,
     )
     .join('');
+}
+function renderImportar() {
+  $('importRows').innerHTML =
+    (state.imports || [])
+      .map(
+        (x) =>
+          `<tr><td>${esc(x.imported_at)}</td><td>${esc(x.source)}</td><td>${esc(x.filename)}</td><td>${x.rows}</td><td>${x.added}</td><td>${x.updated}</td><td>${x.skipped}</td></tr>`,
+      )
+      .join('') || '<tr><td colspan="7">Nenhuma importação feita pelo app ainda.</td></tr>';
+}
+const sectionRenderers = {
+  visao: renderVisao,
+  diario: () => renderDaily(),
+  atencao: renderAtencao,
+  eficiencia: renderEficiencia,
+  estudos: renderEstudos,
+  pesquisadores: renderPesquisadores,
+  auditoria: renderAuditoria,
+  paypal: renderPaypal,
+  ir: renderIr,
+  importar: renderImportar,
+};
+let ctx = null,
+  dirtySections = new Set(),
+  currentTab = 'visao';
+// render() recalcula o contexto e desenha só a aba visível; as outras são desenhadas ao abrir (renderSection).
+function render() {
+  ctx = buildContext();
+  dirtySections = new Set(Object.keys(sectionRenderers));
+  renderAttentionCount(ctx);
+  renderSection(currentTab);
+}
+function renderSection(tab) {
+  if (!ctx || !dirtySections.has(tab)) return;
+  dirtySections.delete(tab);
+  $(tab).querySelector(':scope > .render-error')?.remove();
   try {
-    renderRatesNotice();
-    renderGoalBanner();
-    renderDaily();
+    sectionRenderers[tab]?.(ctx);
     applySorts();
   } catch (e) {
     console.error(e);
-    $('streakRow').innerHTML =
-      '<div class="warning">Erro ao calcular o dia a dia: ' + esc(e.message) + '</div>';
+    $(tab).insertAdjacentHTML(
+      'afterbegin',
+      '<div class="warning render-error">Erro ao montar esta aba: ' + esc(e.message) + '</div>',
+    );
   }
 }
 
@@ -1372,6 +1447,8 @@ function activateTab(tab, scroll = true) {
   document.querySelectorAll('nav button,.section').forEach((e) => e.classList.remove('active'));
   document.querySelector('nav button[data-group="' + group + '"]').classList.add('active');
   $(tab).classList.add('active');
+  currentTab = tab;
+  renderSection(tab);
   $('subnav').innerHTML =
     groups[group].length < 2
       ? ''

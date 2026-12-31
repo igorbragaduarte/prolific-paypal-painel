@@ -231,7 +231,24 @@ def dashboard(c):
  for x in credits:monthly(x['dt'])['paypal_'+x['currency'].lower()]+=x['total']
  for x in withdrawals:monthly(x['dt'])['brl_withdrawn']-=x['total']
  logs=[dict(x) for x in c.execute('SELECT * FROM imports ORDER BY id DESC LIMIT 50')]
- return {'studies':studies,'paypal':paypal,'researchers':sorted(groups.values(),key=lambda x:(-x['approved'],-x['total'],x['name'])),'tax':tax,'fiscal_usd':list(fiscal.values()),'paypal_forecast':paypal_forecast(paypal),'lots':reconcile_lots(approved,credits),'fx':list(rates.values()),'imports':logs,'goals':{x['name']:x['value'] for x in c.execute('SELECT * FROM goals')},'monthly':sorted(months.values(),key=lambda x:x['month']),'weekly':sorted(weeks.values(),key=lambda x:x['month']), 'metrics':{'studies':len(studies),'approved':len(approved),'pending':len(pending),'paid_submissions':len(approved)+len(screen_comp),'screen_bonus_gbp':round(sum(x['bonus'] for x in screen_comp if x['currency']=='GBP'),2),'screen_bonus_usd':round(sum(x['bonus'] for x in screen_comp if x['currency']=='USD'),2),'earned_gbp':round(sum(x['reward']+x['bonus'] for x in approved if x['currency']=='GBP')+sum(x['bonus'] for x in screen_comp if x['currency']=='GBP'),2),'earned_usd':round(sum(x['reward']+x['bonus'] for x in approved if x['currency']=='USD')+sum(x['bonus'] for x in screen_comp if x['currency']=='USD'),2),'gbp':round(sum(x['reward']+x['bonus'] for x in approved if x['currency']=='GBP'),2),'usd':round(sum(x['reward']+x['bonus'] for x in approved if x['currency']=='USD'),2),'paypal_gbp':round(sum(x['total'] for x in credits if x['currency']=='GBP'),2),'paypal_usd':round(sum(x['total'] for x in credits if x['currency']=='USD'),2),'withdrawn':round(-sum(x['total'] for x in withdrawals),2),'converted':round(sum(x['total'] for x in conversions),2),'tax_brl_complete':round(sum(x['brl_tax'] or 0 for x in tax),2),'tax_missing':sum(x['brl_tax'] is None for x in tax)}}
+ def total(items,cur,field='reward'):return sum((x['reward']+x['bonus']) if field=='reward' else x[field] for x in items if x['currency']==cur)
+ earned_gbp=total(approved,'GBP')+total(screen_comp,'GBP','bonus');earned_usd=total(approved,'USD')+total(screen_comp,'USD','bonus')
+ metrics={
+  'studies':len(studies),'approved':len(approved),'pending':len(pending),'paid_submissions':len(approved)+len(screen_comp),
+  'screen_bonus_gbp':round(total(screen_comp,'GBP','bonus'),2),'screen_bonus_usd':round(total(screen_comp,'USD','bonus'),2),
+  'earned_gbp':round(earned_gbp,2),'earned_usd':round(earned_usd,2),
+  'gbp':round(total(approved,'GBP'),2),'usd':round(total(approved,'USD'),2),
+  'paypal_gbp':round(total(credits,'GBP','total'),2),'paypal_usd':round(total(credits,'USD','total'),2),
+  'withdrawn':round(-sum(x['total'] for x in withdrawals),2),'converted':round(sum(x['total'] for x in conversions),2),
+  'tax_brl_complete':round(sum(x['brl_tax'] or 0 for x in tax),2),'tax_missing':sum(x['brl_tax'] is None for x in tax)}
+ return {
+  'studies':studies,'paypal':paypal,
+  'researchers':sorted(groups.values(),key=lambda x:(-x['approved'],-x['total'],x['name'])),
+  'tax':tax,'fiscal_usd':list(fiscal.values()),'paypal_forecast':paypal_forecast(paypal),
+  'lots':reconcile_lots(approved,credits),'fx':list(rates.values()),'imports':logs,
+  'goals':{x['name']:x['value'] for x in c.execute('SELECT * FROM goals')},
+  'monthly':sorted(months.values(),key=lambda x:x['month']),'weekly':sorted(weeks.values(),key=lambda x:x['month']),
+  'metrics':metrics}
 
 class H(BaseHTTPRequestHandler):
  def respond(self,obj,status=200):
