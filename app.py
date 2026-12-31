@@ -13,6 +13,7 @@ def conn():
  CREATE TABLE IF NOT EXISTS fx (day TEXT PRIMARY KEY,gbpusd REAL,source TEXT,notes TEXT);
  CREATE TABLE IF NOT EXISTS fiscal_usd (month TEXT PRIMARY KEY,rate REAL,source TEXT);
  CREATE TABLE IF NOT EXISTS goals (name TEXT PRIMARY KEY,value REAL);
+CREATE TABLE IF NOT EXISTS meta (name TEXT PRIMARY KEY,value TEXT);
  CREATE TABLE IF NOT EXISTS imports (id INTEGER PRIMARY KEY AUTOINCREMENT, imported_at TEXT, source TEXT, filename TEXT, rows INTEGER, added INTEGER, updated INTEGER, skipped INTEGER, note TEXT);''')
  if 'sha256' not in [r[1] for r in c.execute('PRAGMA table_info(imports)')]:c.execute('ALTER TABLE imports ADD COLUMN sha256 TEXT')
  return c
@@ -23,12 +24,17 @@ def utc_local(s):
  s=(s or '')[:19].replace(' ','T')
  if not s:return ''
  return datetime.datetime.fromisoformat(s).replace(tzinfo=datetime.timezone.utc).astimezone().replace(tzinfo=None).isoformat(timespec='seconds')
+def meta_get(c,name):
+ row=c.execute('SELECT value FROM meta WHERE name=?',(name,)).fetchone();return row[0] if row else None
+def meta_set(c,name,value):c.execute('INSERT INTO meta VALUES (?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value',(name,str(value)))
 def migrate_tz(c):
- # Uma vez só: linhas antigas foram gravadas em UTC; converte para hora local e marca em goals.
- if c.execute("SELECT 1 FROM goals WHERE name='studies_tz_local'").fetchone():return
+ # Uma vez só: linhas antigas foram gravadas em UTC; converte para hora local e marca em meta.
+ if c.execute("SELECT 1 FROM goals WHERE name='studies_tz_local'").fetchone():
+  c.execute("DELETE FROM goals WHERE name='studies_tz_local'");meta_set(c,'studies_tz_local','1')
+ if meta_get(c,'studies_tz_local'):return
  for row in c.execute('SELECT key,started,completed FROM studies').fetchall():
   c.execute('UPDATE studies SET started=?,completed=? WHERE key=?',(utc_local(row['started']),utc_local(row['completed']),row['key']))
- c.execute("INSERT INTO goals VALUES ('studies_tz_local',1)")
+ meta_set(c,'studies_tz_local','1')
 def st_key(title,start,researcher,extra=()):return hashlib.sha256('|'.join([title.strip(),start[:19],researcher.strip()]+([str(e).strip() for e in extra] if not start.strip() else [])).encode()).hexdigest()
 def pp_key(x):return hashlib.sha256('|'.join(x.get(k,'') for k in ['Date','Time','Type','Status','Currency','Amount','Transaction ID']).encode()).hexdigest()
 def import_studies(c,text):
@@ -197,57 +203,21 @@ def dashboard(c):
  studies=[dict(x) for x in c.execute('SELECT * FROM studies ORDER BY started DESC')]
  paypal=[dict(x) for x in c.execute('SELECT * FROM paypal ORDER BY dt DESC')]
  rates={x['day']:dict(x) for x in c.execute('SELECT * FROM fx')};fiscal={x['month']:dict(x) for x in c.execute('SELECT * FROM fiscal_usd')}
- approved=[x for x in studies if x['status']=='APPROVED'];pending=[x for x in studies if x['status']=='AWAITING REVIEW'];screen_comp=[x for x in studies if x['status']=='SCREENED OUT' and x['bonus']>0]
- groups={}
- for x in studies:
-  k=x['researcher'] or 'Sem pesquisador';g=groups.setdefault(k,{'name':k,'total':0,'approved':0,'pending':0,'screened':0,'gbp':0,'usd':0,'minutes':0})
-  g['total']+=1;g['approved']+=x['status']=='APPROVED';g['pending']+=x['status']=='AWAITING REVIEW';g['screened']+=x['status']=='SCREENED OUT'
-  if x['status']=='APPROVED':
-   g[x['currency'].lower()]+=x['reward']+x['bonus']
-   try:g['minutes']+=max(0,(datetime.datetime.fromisoformat(x['completed'])-datetime.datetime.fromisoformat(x['started'])).total_seconds()/60)
-   except:pass
+ # Séries, totais por pesquisador e métricas por filtro são calculados no front (app.js); aqui só o que depende de câmbio.
+ approved=[x for x in studies if x['status']=='APPROVED']
  credits=[x for x in paypal if x['type']=='Mass Pay Payment' and x['status']=='Completed' and x['currency'] in ('GBP','USD')]
- withdrawals=[x for x in paypal if x['type']=='User Initiated Withdrawal' and x['status']=='Completed' and x['currency']=='BRL']
- conversions=[x for x in paypal if x['type']=='General Currency Conversion' and x['status']=='Completed' and x['currency']=='BRL']
  tax=[]
  for x in credits:
   day=x['dt'][:10];rate=rates.get(day);usd=x['total'] if x['currency']=='USD' else x['total']*rate['gbpusd'] if rate else None
   fiscal_rate=fiscal.get(day[:7]);brl=round(usd*fiscal_rate['rate'],2) if usd is not None and fiscal_rate else None
   tax.append({'day':day,'currency':x['currency'],'amount':x['total'],'gbpusd':rate['gbpusd'] if rate and x['currency']=='GBP' else None,'fx_note':rate['notes'] if rate and x['currency']=='GBP' else '', 'usd_tax':usd,'usd_buy':fiscal_rate['rate'] if fiscal_rate else None,'brl_tax':brl,'id':x['transaction_id']})
- # Dados temporais: ganho aprovado pela data do estudo; caixa por data PayPal.
- months={};weeks={}
- def weekly(day):
-  d=datetime.date.fromisoformat(day[:10]);iso=d.isocalendar();k=f'{iso.year}-S{iso.week:02d}';return weeks.setdefault(k,{'month':k,'gbp':0,'usd':0,'hours':0,'studies':0})
- def monthly(day):
-  k=day[:7];return months.setdefault(k,{'month':k,'gbp':0,'usd':0,'hours':0,'studies':0,'paypal_gbp':0,'paypal_usd':0,'brl_withdrawn':0})
- for x in approved:
-  if not x['started']:continue
-  m=monthly(x['started']);wk=weekly(x['started']);m[x['currency'].lower()]+=x['reward']+x['bonus'];wk[x['currency'].lower()]+=x['reward']+x['bonus'];m['studies']+=1;wk['studies']+=1
-  try:
-   hours=max(0,(datetime.datetime.fromisoformat(x['completed'])-datetime.datetime.fromisoformat(x['started'])).total_seconds()/3600);m['hours']+=hours;wk['hours']+=hours
-  except:pass
- for x in screen_comp:
-  if x['started']:m=monthly(x['started']);wk=weekly(x['started']);m[x['currency'].lower()]+=x['bonus'];wk[x['currency'].lower()]+=x['bonus']
- for x in credits:monthly(x['dt'])['paypal_'+x['currency'].lower()]+=x['total']
- for x in withdrawals:monthly(x['dt'])['brl_withdrawn']-=x['total']
  logs=[dict(x) for x in c.execute('SELECT * FROM imports ORDER BY id DESC LIMIT 50')]
- def total(items,cur,field='reward'):return sum((x['reward']+x['bonus']) if field=='reward' else x[field] for x in items if x['currency']==cur)
- earned_gbp=total(approved,'GBP')+total(screen_comp,'GBP','bonus');earned_usd=total(approved,'USD')+total(screen_comp,'USD','bonus')
- metrics={
-  'studies':len(studies),'approved':len(approved),'pending':len(pending),'paid_submissions':len(approved)+len(screen_comp),
-  'screen_bonus_gbp':round(total(screen_comp,'GBP','bonus'),2),'screen_bonus_usd':round(total(screen_comp,'USD','bonus'),2),
-  'earned_gbp':round(earned_gbp,2),'earned_usd':round(earned_usd,2),
-  'gbp':round(total(approved,'GBP'),2),'usd':round(total(approved,'USD'),2),
-  'paypal_gbp':round(total(credits,'GBP','total'),2),'paypal_usd':round(total(credits,'USD','total'),2),
-  'withdrawn':round(-sum(x['total'] for x in withdrawals),2),'converted':round(sum(x['total'] for x in conversions),2),
-  'tax_brl_complete':round(sum(x['brl_tax'] or 0 for x in tax),2),'tax_missing':sum(x['brl_tax'] is None for x in tax)}
+ metrics={'tax_brl_complete':round(sum(x['brl_tax'] or 0 for x in tax),2),'tax_missing':sum(x['brl_tax'] is None for x in tax)}
  return {
   'studies':studies,'paypal':paypal,
-  'researchers':sorted(groups.values(),key=lambda x:(-x['approved'],-x['total'],x['name'])),
   'tax':tax,'fiscal_usd':list(fiscal.values()),'paypal_forecast':paypal_forecast(paypal),
   'lots':reconcile_lots(approved,credits),'fx':list(rates.values()),'imports':logs,
   'goals':{x['name']:x['value'] for x in c.execute('SELECT * FROM goals')},
-  'monthly':sorted(months.values(),key=lambda x:x['month']),'weekly':sorted(weeks.values(),key=lambda x:x['month']),
   'metrics':metrics}
 
 class H(BaseHTTPRequestHandler):
