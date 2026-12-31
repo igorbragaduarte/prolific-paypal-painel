@@ -840,6 +840,8 @@ function emptyBucket(day) {
     gbp: 0,
     pendingUsd: 0,
     pendingGbp: 0,
+    screenUsd: 0,
+    screenGbp: 0,
     hours: 0,
   };
 }
@@ -856,7 +858,7 @@ function addStudy(d, x) {
   if (x.status === 'RETURNED') d.returned++;
   if (x.status === 'SCREENED OUT') {
     d.screened++;
-    d[cur] += x.bonus;
+    d['screen' + cur[0].toUpperCase() + cur.slice(1)] += x.bonus;
   }
   if (x.completed) d.hours += Math.max(0, (new Date(x.completed) - new Date(x.started)) / 3600000);
 }
@@ -1020,7 +1022,7 @@ function renderGoalBanner() {
     {avgDone, avgUsd} = activeStats(snap),
     anyGoal = Object.keys(g).length > 0;
   let detail = (b) =>
-    `${b.gbp ? 'GBP: ' + money(b.gbp, 'GBP') + ' · ' : ''}${b.approved} aprovadas · ${b.pending} em análise${b.pendingUsd || b.pendingGbp ? ' (a confirmar: ' + [b.pendingUsd ? usdFmt(b.pendingUsd) : '', b.pendingGbp ? money(b.pendingGbp, 'GBP') : ''].filter(Boolean).join(' + ') + ')' : ''} · ${b.screened} triagens · ${b.returned} devolvidos · ${num(b.hours)} h${b.hours ? ' · ' + usdFmt(b.usd / b.hours) + '/h' : ''}`;
+    `${b.gbp ? 'GBP: ' + money(b.gbp, 'GBP') + ' · ' : ''}${b.approved} aprovadas · ${b.pending} em análise${b.pendingUsd || b.pendingGbp ? ' (a confirmar: ' + [b.pendingUsd ? usdFmt(b.pendingUsd) : '', b.pendingGbp ? money(b.pendingGbp, 'GBP') : ''].filter(Boolean).join(' + ') + ')' : ''} · ${b.screened} triagens${b.screenUsd || b.screenGbp ? ' (bônus ' + [b.screenUsd ? usdFmt(b.screenUsd) : '', b.screenGbp ? money(b.screenGbp, 'GBP') : ''].filter(Boolean).join(' + ') + ' já incluído)' : ''} · ${b.returned} devolvidos · ${num(b.hours)} h${b.hours ? ' · ' + usdFmt(b.usd / b.hours) + '/h' : ''}`;
   let est = (b, left) => [
       Math.max(b.done, b.done - t.done + avgDone * left),
       Math.max(b.usd, b.usd - t.usd + avgUsd * left),
